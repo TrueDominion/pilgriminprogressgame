@@ -9,6 +9,7 @@ signal jumped(kind: String)            # "jump" or "double"
 signal landed(fall_px: float, heavy: bool)
 signal failed(reason: String)          # sank, fell, hope; the level handles the respawn
 signal hurt_taken(hope: int)           # after a hit, with Hope left
+signal attacked(hitbox: Rect2)         # a sword swing, in world space; the level checks targets
 
 const TILE := 16.0
 
@@ -39,6 +40,12 @@ var max_hope := 3                # gdd.md 5: 3 lamps, 4 with the Helmet
 var hope := 3
 var _invuln := 0.0               # seconds of invulnerability after a hit
 var no_jump := false             # gentle input lock: walking only (the approach to the Cross)
+# the armour of Palace Beautiful (stage 5), set by the level from the save
+var has_sword := false
+var has_shield := false
+var blocking := false            # shield raised: slow, and projectiles from the front bounce back
+var _attack_cd := 0.0
+var _shield: Polygon2D
 
 # last-jump stats for the test range readout
 var stat_jump_start := Vector2.ZERO
@@ -92,11 +99,21 @@ func _physics_process(delta: float) -> void:
 	if not frozen:
 		dir = Input.get_axis("move_left", "move_right")
 		jump_pressed = Input.is_action_just_pressed("jump") and not no_jump
-		if Input.is_action_just_pressed("debug_toggle_burden"):
+		if OS.is_debug_build() and Input.is_action_just_pressed("debug_toggle_burden"):
 			burdened = not burdened
 	var jump_down := Input.is_action_pressed("jump") and not frozen
 	if dir != 0.0:
 		facing = signi(int(signf(dir)))
+
+	# --- sword and shield
+	_attack_cd = maxf(_attack_cd - delta, 0.0)
+	blocking = has_shield and not frozen and Input.is_action_pressed("block") and is_on_floor()
+	if _shield:
+		_shield.visible = blocking
+		_shield.position = Vector2(9 * facing, -22)
+	if has_sword and not frozen and _attack_cd <= 0.0 and Input.is_action_just_pressed("attack"):
+		_attack_cd = 0.35
+		_swing()
 
 	# --- timers
 	if _invuln > 0.0:
@@ -113,7 +130,7 @@ func _physics_process(delta: float) -> void:
 		_can_double = m.double_jump
 
 	# --- horizontal
-	var speed := m.run_speed * (m.mud_move_multiplier if in_mud else 1.0)
+	var speed := m.run_speed * (m.mud_move_multiplier if in_mud else 1.0) * (0.35 if blocking else 1.0)
 	var target := 0.0 if _stagger > 0.0 else dir * speed
 	var accel: float
 	if on_floor:
@@ -278,11 +295,44 @@ func exit_mud() -> void:
 		sink_depth = 0.0
 
 
+func _swing() -> void:
+	Audio.sfx("jump", -6.0, 0.05, 1.6)
+	var anim := "attack" if _sprite.sprite_frames and _sprite.sprite_frames.has_animation("attack") else "interact"
+	if _sprite.visible and _sprite.sprite_frames.has_animation(anim):
+		_one_shot = anim
+		_sprite.speed_scale = 1.6
+		_sprite.play(anim)
+	# the blade's reach: 22 px in front, chest height
+	var x0 := global_position.x + (4.0 if facing > 0 else -26.0)
+	attacked.emit(Rect2(x0, global_position.y - 34, 22, 30))
+
+
+## Shows the shield in front while blocking (a plain shape until the armour art exists).
+func make_shield() -> void:
+	if _shield:
+		return
+	_shield = Polygon2D.new()
+	_shield.polygon = PackedVector2Array([Vector2(-3, -9), Vector2(3, -9), Vector2(4, 2), Vector2(0, 9), Vector2(-4, 2)])
+	_shield.color = Color("c9b48a")
+	_shield.visible = false
+	add_child(_shield)
+	var boss := Polygon2D.new()
+	boss.polygon = PackedVector2Array([Vector2(-1, -2), Vector2(1, -2), Vector2(1, 1), Vector2(-1, 1)])
+	boss.color = Color("f0b94d")
+	_shield.add_child(boss)
+
+
+## True when a projectile moving along dir would meet the raised shield.
+func blocks_from(dir: Vector2) -> bool:
+	return blocking and signf(dir.x) == -float(facing)
+
+
 ## A hazard hit: 1 Hope, 1 s of invulnerability, knockback away from the source.
 ## With Pilgrim's Aid on, hazards cost no Hope (the knockback and blink still show the hit).
-func hurt(from_x: float) -> void:
+func hurt(from_x: float) -> bool:
+	## Returns whether the hit landed (not during the blink after a hit, nor in a cutscene).
 	if _invuln > 0.0 or frozen:
-		return
+		return false
 	_invuln = 1.0
 	var away := signf(global_position.x - from_x)
 	if away == 0.0:
@@ -299,6 +349,7 @@ func hurt(from_x: float) -> void:
 	hurt_taken.emit(hope)
 	if hope <= 0:
 		failed.emit("hope")
+	return true
 
 
 func respawn_at(pos: Vector2) -> void:

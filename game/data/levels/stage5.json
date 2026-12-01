@@ -1,0 +1,98 @@
+{
+  "_doc": "Stage 5 greybox, from design/levels/stage5.md. A vertical stage: the junction at ground level (h 0), the climb up to the summit at h 66, then the lions and the Palace Beautiful along the summit. blocks: [x0, x1, top_h, bottom_h]. rests: the arbour (Action to sit; dozing past doze_s loses the Roll). barriers: walls that open once every open_when flag is set. wind: gusts in a box of tiles. swipes: the lions' paws (the middle of the path is outside both). throwers and targets: the armoury tutorials; the thrower stands behind a hatch whose gap lets fruit through at chest height but not Christian, so he must stand and block, and it opens after three blocks and both targets. assumes: flags taken as true the first time the stage starts (a player always arrives with them). bot_path: waypoints for the test bot's climb. backdrop_fixed_y keeps the backdrop on screen at any height. env and music borrow Stage 4 and Stage 1 until Stage 5's own exist.",
+  "id": "stage5",
+  "title_key": "STAGE5_TITLE",
+  "next": "",
+  "env": "stage4",
+  "music": "stage1",
+  "assumes": ["burden_off", "has_roll"],
+  "bounds": [-2, 150],
+  "spawn": [40, 0],
+  "reveal_seconds": 8,
+  "fall_limit": 10,
+  "field_from": 0,
+  "backdrop_fixed_y": true,
+  "fill": "3f5a34",
+  "intro": ["S5_INTRO_01", "S5_FORMALIST_01", "S5_CHRISTIAN_01"],
+  "gloom": [-10, 22, 1.0],
+  "solids": [
+    [-6, -2, 80, "invisible"],
+    [-2, 96, 0],
+    [96, 100, -1], [100, 104, -2], [104, 112, -3],
+    [112, 116, 12, "invisible"],
+    [150, 154, 90, "invisible"]
+  ],
+  "blocks": [[56, 150, 66, 60]],
+  "platforms": [
+    [40, 44, 3], [46, 50, 6], [40, 44, 9], [34, 38, 12], [40, 44, 15],
+    [46, 50, 19], [52, 56, 23], [46, 50, 27], [40, 44, 31], [28, 40, 35],
+    [40, 44, 39], [46, 50, 43], [52, 56, 47], [46, 50, 51], [40, 44, 55], [30, 33, 57],
+    [46, 50, 59], [52, 56, 63]
+  ],
+  "wind": [{"x0": 28, "x1": 60, "h0": 44, "h1": 64, "force": -320, "every": 3.0, "gust": 1.2}],
+  "rests": [{"x": 34, "h": 35, "warn_s": 2.0, "doze_s": 4.0, "lines": ["S5_ARBOUR_01"], "doze_lines": ["S5_DOZE_01"], "find_lines": ["S5_ROLL_FOUND"]}],
+  "barriers": [
+    {"id": "roll_gate", "blocks": [[62, 63, 72, 66]], "open_when": ["has_roll"], "colour": "6c677d"},
+    {"id": "armoury_hatch", "blocks": [[128, 129, 66.9, 66], [128, 129, 72, 67.6]], "open_when": ["stage5_target_d1", "stage5_target_d2", "stage5_fruit_done"], "colour": "85704f"}
+  ],
+  "swipes": [
+    {"x0": 87, "x1": 92, "h": 66, "every": 2.4, "warn": 0.8, "active": 0.5, "offset": 0.0},
+    {"x0": 94, "x1": 99, "h": 66, "every": 2.4, "warn": 0.8, "active": 0.5, "offset": 1.2}
+  ],
+  "targets": [{"id": "d1", "x": 117, "h": 66, "hp": 2}, {"id": "d2", "x": 120, "h": 66, "hp": 2}],
+  "throwers": [{"id": "fruit", "x": 131, "h": 66, "zone": [122, 128], "every": 1.6, "needed": 3}],
+  "items": [
+    {"id": "sword", "x": 112, "h": 66, "hint": "HINT_TAKE", "sets_flag": "has_sword", "lines": ["S5_SWORD"], "colour": "c9b48a"},
+    {"id": "shield", "x": 123, "h": 66, "hint": "HINT_TAKE", "sets_flag": "has_shield", "lines": ["S5_SHIELD"], "colour": "f0b94d"},
+    {"id": "helmet", "x": 137, "h": 66, "hint": "HINT_TAKE", "sets_flag": "has_helmet", "lines": ["S5_HELMET"], "colour": "6c677d"}
+  ],
+  "decor": [
+    {"x": 86, "h": 66, "kind": "lion", "faces": "right"},
+    {"x": 100, "h": 66, "kind": "lion", "faces": "left"}
+  ],
+  "npcs": [
+    {"id": "formalist", "x": 8, "h": 0, "colour": "8c6fb0", "faces": "left"},
+    {"id": "hypocrisy", "x": 90, "h": 0, "colour": "a8906a", "faces": "left"},
+    {"id": "timorous", "x": 73, "h": 66, "colour": "c9b48a", "faces": "left"},
+    {"id": "mistrust", "x": 75, "h": 66, "colour": "85704f", "faces": "left"},
+    {"id": "watchful", "x": 104, "h": 66, "colour": "355e8c", "faces": "left"},
+    {"id": "palace", "x": 108, "h": 66, "colour": "f9d77e", "trigger_x": 106, "lines": ["S5_PALACE_01"], "faces": "left"},
+    {"id": "thrower", "x": 131, "h": 66, "colour": "c4513a", "faces": "left"}
+  ],
+  "events": [
+    {"id": "danger", "x": 3, "lines": ["S5_DANGER_END"], "action": "return"},
+    {"id": "destruction", "x": 106, "h": -3, "lines": ["S5_DESTRUCTION_END"], "action": "return"},
+    {"id": "hill", "x": 41, "h": 3, "lines": ["S5_HILL_01"]},
+    {"id": "roll_gone", "x": 60, "h": 66, "if_flags": ["stage5_roll_lost"], "unless_flags": ["has_roll"], "lines": ["S5_ROLL_GONE"]},
+    {"id": "lions_warning", "x": 70, "h": 66, "lines": ["S5_TIMOROUS_01", "S5_MISTRUST_01", "S5_CHRISTIAN_02"]},
+    {"id": "watchful", "x": 84, "h": 66, "lines": ["S5_WATCHFUL_01"]}
+  ],
+  "signs": [
+    {"id": "danger", "x": 34, "h": 0, "lines": ["S5_SIGN_DANGER"]},
+    {"id": "difficulty", "x": 38, "h": 0, "lines": ["S5_SIGN_DIFFICULTY"]},
+    {"id": "destruction", "x": 47, "h": 0, "lines": ["S5_SIGN_DESTRUCTION"]},
+    {"id": "dummies", "x": 114, "h": 66, "lines": ["S5_DUMMY_SIGN"]},
+    {"id": "fruit", "x": 124, "h": 66, "lines": ["S5_FRUIT_SIGN"]}
+  ],
+  "checkpoints": [
+    {"id": "A", "x": 40, "h": 0},
+    {"id": "B", "x": 42, "h": 15},
+    {"id": "C", "x": 30, "h": 35},
+    {"id": "D", "x": 80, "h": 66}
+  ],
+  "scrolls": [
+    {"id": "s5_danger", "x": 5, "h": 0},
+    {"id": "s5_wind", "x": 31, "h": 57},
+    {"id": "s5_library", "x": 142, "h": 66}
+  ],
+  "light_arcs": [
+    [42, 48, 3, 3], [36, 42, 12, 3], [46, 54, 19, 3], [40, 46, 31, 3], [40, 50, 39, 3], [46, 54, 47, 3],
+    [64, 80, 66, 5], [110, 126, 66, 4]
+  ],
+  "bot_path": [
+    [42, 3], [48, 6], [42, 9], [36, 12], [42, 15], [48, 19], [54, 23], [48, 27], [42, 31], [37, 35],
+    [42, 39], [48, 43], [54, 47], [48, 51], [42, 55], [48, 59], [54, 63], [60, 66]
+  ],
+  "exit": {"x": 146, "h": 66, "lines": ["S5_END_01"]},
+  "props": []
+}

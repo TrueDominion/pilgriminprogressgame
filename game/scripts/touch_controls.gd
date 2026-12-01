@@ -13,7 +13,9 @@ var opacity := 0.6
 var buttons := [
 	{"action": "jump", "label": "TOUCH_JUMP", "radius": 20.0},
 	{"action": "action", "label": "TOUCH_ACT", "radius": 16.0},
-	{"action": "debug_toggle_burden", "label": "TOUCH_BURDEN", "radius": 12.0},
+	# shown once Christian has the sword and shield (stage 5)
+	{"action": "attack", "label": "TOUCH_ATTACK", "radius": 14.0, "needs": "has_sword"},
+	{"action": "block", "label": "TOUCH_BLOCK", "radius": 14.0, "needs": "has_shield"},
 ]
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
@@ -29,6 +31,11 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(queue_redraw)
 
 
+func _active_buttons() -> Array:
+	var flags: Dictionary = SaveSystem.data.get("flags", {})
+	return buttons.filter(func(b: Dictionary) -> bool: return not b.has("needs") or flags.get(b["needs"], false))
+
+
 func _layout() -> Dictionary:
 	var safe := Rect2(ScreenFit.safe_rect())
 	var stick_c := Vector2(safe.position.x + 44, safe.end.y - 44)
@@ -37,7 +44,8 @@ func _layout() -> Dictionary:
 	var pos := {
 		"jump": Vector2(right - 34, bottom - 36),
 		"action": Vector2(right - 78, bottom - 26),
-		"debug_toggle_burden": Vector2(right - 66, bottom - 70),
+		"attack": Vector2(right - 62, bottom - 68),
+		"block": Vector2(right - 104, bottom - 52),
 	}
 	return {"stick": stick_c, "buttons": pos}
 
@@ -50,7 +58,7 @@ func _input(event: InputEvent) -> void:
 	var lay := _layout()
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			for b: Dictionary in buttons:
+			for b: Dictionary in _active_buttons():
 				if p.distance_to(lay["buttons"][b["action"]]) <= b["radius"] + 8.0:
 					_button_fingers[event.index] = b["action"]
 					Input.action_press(b["action"])
@@ -98,7 +106,7 @@ func _draw() -> void:
 	draw_arc(stick_c, STICK_RADIUS, 0, TAU, 32, parch, 1.0)
 	draw_circle(stick_c + _stick_vec * STICK_RADIUS, KNOB_RADIUS, parch)
 	var font := get_theme_default_font()
-	for b: Dictionary in buttons:
+	for b: Dictionary in _active_buttons():
 		var c: Vector2 = lay["buttons"][b["action"]]
 		var down: bool = b["action"] in _button_fingers.values()
 		draw_circle(c, b["radius"], gold if down else Color(ink, opacity * 0.6))

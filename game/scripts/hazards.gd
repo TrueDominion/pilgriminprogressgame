@@ -6,6 +6,13 @@ extends Node2D
 ##   "arrows": [{"x0", "x1", "h", "every", "warn"}]  a glint (and a high chime) gives `warn`
 ##             seconds' notice, then a volley of arrows comes down from the upper right.
 ##             Any solid stops an arrow, so rocks and hedges are cover.
+##   "throwers": [{"id", "x", "h", "zone": [x0, x1], "every", "needed"}]  someone throws fruit
+##             straight at Christian while he is in the zone (the shield tutorial). Blocking
+##             sends it back; after `needed` blocks the flag "<level>_<id>_done" is set.
+##   "swipes": [{"x0", "x1", "every", "warn", "active", "offset"}]  a chained lion's paw sweeps
+##             the zone: a roar and a crouch give `warn` seconds, then the zone hurts for
+##             `active` seconds. Outside every zone is always safe (the middle of the path).
+## The shield (Player.blocks_from) sends any projectile back the way it came.
 ## Hits cost 1 Hope through Player.hurt (none with Pilgrim's Aid). Units are tiles and seconds.
 
 const TILE := 16.0
@@ -20,6 +27,10 @@ var _arrows: Array[Node2D] = []
 var _glint: Polygon2D
 var hits := 0                       # for the bot test's report
 var _thud_ready := true              # one arrow thud per volley, not five at once
+var _throw_t := {}                   # thrower id -> seconds to the next throw
+var _swipe_nodes := []               # per swipe: the warning paw drawn over the zone
+var deflected := 0                   # projectiles sent back with the shield (bot test report)
+var _clock := 0.0                    # game time for the lions' rhythm (pauses with the game)
 
 
 func setup(lvl: Level) -> void:
@@ -28,6 +39,14 @@ func setup(lvl: Level) -> void:
 		_rock_t.append(float(z["every"]))
 	for z: Dictionary in level.def.get("arrows", []):
 		_arrow_t.append(float(z["every"]))
+	for z: Dictionary in level.def.get("swipes", []):
+		var paw := Polygon2D.new()
+		var w: float = (float(z["x1"]) - float(z["x0"])) * TILE
+		paw.polygon = PackedVector2Array([Vector2(0, -30), Vector2(w, -30), Vector2(w, 0), Vector2(0, 0)])
+		paw.color = Color(0.89, 0.46, 0.35, 0.0)
+		paw.position = Vector2(float(z["x0"]) * TILE, 0)
+		level.get_node("World").add_child(paw)
+		_swipe_nodes.append(paw)
 	var hud := CanvasLayer.new()
 	hud.layer = 5
 	add_child(hud)
@@ -74,11 +93,57 @@ func _physics_process(delta: float) -> void:
 		if _arrow_t[i] <= 0.0:
 			_arrow_t[i] = float(z["every"])
 			_volley(p.global_position.x, -float(z.get("h", 0)) * TILE)
+	_clock += delta
+	_update_throwers(delta, tx)
+	_update_swipes(tx)
 	_glint.visible = warning and fmod(Time.get_ticks_msec() / 1000.0, 0.3) < 0.2
 	if _glint.visible:
 		var safe := Rect2(ScreenFit.safe_rect())
 		_glint.position = Vector2(safe.end.x - 60, safe.position.y + 40)
 	_move_arrows(delta)
+
+
+# ------------------------------------------------------------------ throwers and swipes
+
+func _update_throwers(delta: float, tx: float) -> void:
+	for th: Dictionary in level.def.get("throwers", []):
+		var flag := "%s_%s_done" % [level.level_id, th["id"]]
+		if SaveSystem.data["flags"].get(flag, false):
+			continue
+		var zone: Array = th["zone"]
+		if tx < zone[0] or tx > zone[1]:
+			_throw_t[th["id"]] = 1.5
+			continue
+		_throw_t[th["id"]] = float(_throw_t.get(th["id"], 1.5)) - delta
+		if _throw_t[th["id"]] <= 0.0:
+			_throw_t[th["id"]] = float(th["every"])
+			var from := Vector2((float(th["x"])) * TILE, -float(th["h"]) * TILE - 22)
+			var p := level.player
+			var dir := (p.global_position + Vector2(0, -22) - from).normalized()
+			_spawn_projectile(from, Vector2(signf(dir.x), 0), 120.0, "fruit", th["id"])
+
+
+func _update_swipes(tx: float) -> void:
+	var swipes: Array = level.def.get("swipes", [])
+	var now := _clock
+	for i in swipes.size():
+		var z: Dictionary = swipes[i]
+		var t := fmod(now + float(z.get("offset", 0.0)), float(z["every"]))
+		var warn_start := float(z["every"]) - float(z["warn"]) - float(z["active"])
+		var paw: Polygon2D = _swipe_nodes[i]
+		if t >= warn_start and t < warn_start + float(z["warn"]):
+			# the roar: a faint, growing tint over the reach of the paw
+			paw.color.a = 0.1 + 0.25 * (t - warn_start) / float(z["warn"])
+			if t - warn_start < 0.05:
+				Audio.sfx("rockfall", -6.0, 0.0, 0.6)
+		elif t >= warn_start + float(z["warn"]):
+			paw.color.a = 0.6
+			var p := level.player
+			if tx >= z["x0"] and tx <= z["x1"] and p.global_position.y > -float(z.get("h", 0)) * TILE - 40.0:
+				if p.hurt((float(z["x0"]) + float(z["x1"])) * TILE / 2.0):
+					hits += 1
+		else:
+			paw.color.a = 0.0
 
 
 # ------------------------------------------------------------------ rocks
@@ -111,8 +176,8 @@ func _rock_falls(x: float, ground_y: float, shadow: Polygon2D) -> void:
 	t.tween_callback(func() -> void:
 		var p := level.player
 		if p and absf(p.global_position.x - x) < 14.0 and p.global_position.y > ground_y - 44.0:
-			hits += 1
-			p.hurt(x)
+			if p.hurt(x):
+				hits += 1
 		Audio.sfx("rockfall", -3.0, 0.1)
 		shadow.queue_free())
 	t.tween_property(rock, "modulate:a", 0.0, 0.6)
@@ -120,6 +185,24 @@ func _rock_falls(x: float, ground_y: float, shadow: Polygon2D) -> void:
 
 
 # ------------------------------------------------------------------ arrows
+
+func _spawn_projectile(from: Vector2, dir: Vector2, speed: float, kind: String, source: String) -> void:
+	var node := Node2D.new()
+	var shape := Polygon2D.new()
+	if kind == "fruit":
+		var pts := PackedVector2Array()
+		for k in 8:
+			pts.append(Vector2(cos(TAU * k / 8.0), sin(TAU * k / 8.0)) * 3.0)
+		shape.polygon = pts
+		shape.color = Color("c4513a")
+	node.add_child(shape)
+	node.position = from
+	node.set_meta("dir", dir)
+	node.set_meta("speed", speed)
+	node.set_meta("source", source)
+	level.get_node("World").add_child(node)
+	_arrows.append(node)
+
 
 func _volley(px: float, ground_y: float) -> void:
 	_thud_ready = true
@@ -146,16 +229,26 @@ func _move_arrows(delta: float) -> void:
 			continue
 		var dir: Vector2 = arrow.get_meta("dir")
 		var from: Vector2 = arrow.position
-		var to: Vector2 = from + dir * ARROW_SPEED * delta
+		var to: Vector2 = from + dir * float(arrow.get_meta("speed", ARROW_SPEED)) * delta
 		var q := PhysicsRayQueryParameters2D.create(arrow.get_parent().to_global(from), arrow.get_parent().to_global(to))
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			arrow.position = to
 			continue
+		if hit["collider"] is Player and (hit["collider"] as Player).blocks_from(dir) and not arrow.get_meta("deflected", false):
+			# the shield: back the way it came
+			arrow.set_meta("dir", -dir)
+			arrow.set_meta("deflected", true)
+			arrow.rotation = (-dir).angle()
+			arrow.position = from - dir * 4.0
+			deflected += 1
+			Audio.sfx("menu_select", -2.0, 0.05, 1.3)
+			_count_block(str(arrow.get_meta("source", "")))
+			continue
 		_arrows.erase(arrow)
 		if hit["collider"] is Player:
-			hits += 1
-			(hit["collider"] as Player).hurt(arrow.global_position.x + 40.0)
+			if (hit["collider"] as Player).hurt(arrow.global_position.x + 40.0):
+				hits += 1
 			arrow.queue_free()
 		else:
 			# stuck in the ground or in cover; fades out
@@ -167,3 +260,14 @@ func _move_arrows(delta: float) -> void:
 			t.tween_interval(0.8)
 			t.tween_property(arrow, "modulate:a", 0.0, 0.4)
 			t.tween_callback(arrow.queue_free)
+
+
+func _count_block(source: String) -> void:
+	for th: Dictionary in level.def.get("throwers", []):
+		if th["id"] != source:
+			continue
+		var key := "%s_%s_blocks" % [level.level_id, source]
+		var n := int(SaveSystem.data["flags"].get(key, 0)) + 1
+		SaveSystem.data["flags"][key] = n
+		if n >= int(th["needed"]):
+			SaveSystem.data["flags"]["%s_%s_done" % [level.level_id, source]] = true
