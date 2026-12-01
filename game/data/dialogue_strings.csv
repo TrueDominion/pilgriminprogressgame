@@ -91,3 +91,28 @@ S4_SHINING_02,Put off your rags. Here is a change of clothes.
 S4_SHINING_03,"Take this Roll with its seal. Look on it as you run, and give it in at the Celestial Gate."
 S4_LEAPS_01,"Then Christian gave three leaps for joy, and went on singing."
 S4_LEAP_SIGN,"Free of the burden, you can jump again in the air."
+STAGE5_TITLE,Hill Difficulty
+S5_INTRO_01,"Christian came to the foot of the hill Difficulty. Beside the narrow way, two easier roads turned off: Danger and Destruction."
+S5_FORMALIST_01,"We came over the wall. If we are in, we are in. What matter which way we got here?"
+S5_CHRISTIAN_01,I walk by the rule of my Master. You walk by the rude working of your fancies.
+S5_SIGN_DANGER,Danger. An easy way.
+S5_SIGN_DIFFICULTY,"Difficulty. The narrow way, straight up."
+S5_SIGN_DESTRUCTION,Destruction. An easy way.
+S5_DANGER_END,The way of Danger led into a great wood. Formalist went on into it and was seen no more. Christian turned back.
+S5_DESTRUCTION_END,"The way of Destruction ran down into a wide field of dark mountains, where Hypocrisy stumbled and fell. Christian turned back."
+S5_HILL_01,"The hill, though high, I covet to ascend. The difficulty will not me offend."
+S5_ARBOUR_01,"Halfway up was a pleasant arbour, made by the Lord of the hill for the refreshing of weary travellers."
+S5_DOZE_01,"He fell into a slumber, and his Roll fell out of his hand."
+S5_ROLL_GONE,Where is my Roll? I must have left it in the arbour where I slept.
+S5_ROLL_FOUND,"My Roll! Here it is, where I slept. I will not sleep in the way again."
+S5_TIMOROUS_01,There are lions in the way! Whether sleeping or waking we know not.
+S5_MISTRUST_01,"If we came within their reach, they would pull us to pieces. We are going back."
+S5_CHRISTIAN_02,"To go back is nothing but death. To go forward is fear of death, and life everlasting beyond it. I will yet go forward."
+S5_WATCHFUL_01,"Is thy strength so small? Fear not the lions, for they are chained. Keep in the midst of the path, and no hurt shall come to thee."
+S5_PALACE_01,"Come in, thou blessed of the Lord. This house was built by the Lord of the hill, to entertain such pilgrims."
+S5_SWORD,In the armoury they gave him a sword. Press Sword to strike.
+S5_DUMMY_SIGN,Strike both targets with the sword.
+S5_SHIELD,"They gave him a shield. Hold Shield while facing what is thrown, and it goes back."
+S5_FRUIT_SIGN,Face the thrower and hold the shield. Send three back.
+S5_HELMET,And they gave him a helmet. His Hope is stronger now.
+S5_END_01,"So they harnessed him from head to foot with what was of proof, lest he should meet with assaults in the way."

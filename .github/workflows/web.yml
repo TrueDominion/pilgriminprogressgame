@@ -76,7 +76,7 @@ jobs:
       - name: Stage bot playthroughs and hazard tests
         run: |
           set -euo pipefail
-          for level in stage1 stage2 stage3 stage4; do
+          for level in stage1 stage2 stage3 stage4 stage5; do
             ~/godot/godot --headless --fixed-fps 60 --path game res://tests/stage_playthrough.tscn -- --level=$level 2>&1 | tee $level.log
             grep -q "RESULT: PASS" $level.log
           done
@@ -86,6 +86,8 @@ jobs:
           grep -q "RESULT: PASS" detour.log
           ~/godot/godot --headless --fixed-fps 60 --path game res://tests/stage4_test.tscn 2>&1 | tee stage4gates.log
           grep -q "RESULT: PASS" stage4gates.log
+          ~/godot/godot --headless --fixed-fps 60 --path game res://tests/stage5_test.tscn 2>&1 | tee stage5rules.log
+          grep -q "RESULT: PASS" stage5rules.log
 
       - name: Asset pipeline test
         run: |

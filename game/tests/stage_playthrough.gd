@@ -12,6 +12,9 @@ var _level: Level
 var _level_id := "stage1"
 var _last_read := {}   # sign id -> frame it was last read
 var _doubled := false
+var _wp := 0             # next waypoint on a vertical stage (level "bot_path")
+var _wp_jump := 0        # frames the jump button stays held
+var _wp_frames := 0      # frames spent on the current waypoint
 
 
 func _ready() -> void:
@@ -42,8 +45,15 @@ func _ready() -> void:
 			return
 		if p == null or not is_instance_valid(p):
 			break
-		Input.action_press("move_right")
+		var path: Array = _level.def.get("bot_path", [])
+		if _wp < path.size():
+			_follow_path(p, path)
+		else:
+			Input.action_release("move_left")
+			Input.action_press("move_right")
 		Input.action_release("action")
+		Input.action_release("attack")
+		_fight(p)
 		# read a sign that reveals hidden steps, again after a respawn if the steps have faded
 		var focus: Dictionary = _level._focus
 		# one press, then let go: a held button never counts as a fresh press
@@ -63,7 +73,9 @@ func _ready() -> void:
 		jump_cooldown -= 1
 		var blocked: bool = p.is_on_floor() and absf(p.velocity.x) < 5.0 and not p.frozen
 		var ahead := _ground_ahead(p)
-		if jump_cooldown <= 0 and p.is_on_floor() and not p.frozen and (blocked or not ahead):
+		if _wp < path.size():
+			pass
+		elif jump_cooldown <= 0 and p.is_on_floor() and not p.frozen and (blocked or not ahead):
 			Input.action_press("jump")
 			jump_cooldown = 20
 		elif not p.burdened and not p.is_on_floor() and p.velocity.y > 0.0 and not _ground_below(p) and not _doubled:
@@ -73,10 +85,11 @@ func _ready() -> void:
 			Input.action_press("jump")
 			_doubled = true
 			jump_cooldown = 20
-		if p.is_on_floor():
-			_doubled = false
-		elif jump_cooldown < 8:
-			Input.action_release("jump")
+		if _wp >= path.size():
+			if p.is_on_floor():
+				_doubled = false
+			elif jump_cooldown < 8:
+				Input.action_release("jump")
 		stuck = stuck + 1 if absf(p.global_position.x - last_x) < 0.1 and not p.frozen else 0
 		last_x = p.global_position.x
 		if stuck > 60 * 20:
@@ -88,6 +101,60 @@ func _ground_ahead(p: Player) -> bool:
 	var space := p.get_world_2d().direct_space_state
 	var q := PhysicsRayQueryParameters2D.create(p.global_position + Vector2(10, -4), p.global_position + Vector2(10, 20))
 	return not space.intersect_ray(q).is_empty()
+
+
+func _follow_path(p: Player, path: Array) -> void:
+	## Climb by waypoints: walk to each one, jump when it is above, jump again in the air
+	## if still short. Advance when standing on it.
+	var wp: Array = path[_wp]
+	var tx := float(wp[0]) * 16.0
+	var th := float(wp[1])
+	var ph := -p.global_position.y / 16.0
+	var dx := tx - p.global_position.x
+	Input.action_release("move_left")
+	Input.action_release("move_right")
+	if absf(dx) > 6.0:
+		Input.action_press("move_right" if dx > 0 else "move_left")
+	_wp_frames += 1
+	if p.is_on_floor() and absf(ph - th) < 0.4 and absf(dx) < 20.0:
+		_wp += 1
+		_wp_frames = 0
+		_doubled = false
+		return
+	if _wp_jump > 0:
+		_wp_jump -= 1
+		if _wp_jump == 0:
+			Input.action_release("jump")
+	elif p.is_on_floor() and th > ph + 0.5 and not p.frozen and absf(dx) < 7.0 * 16.0:
+		Input.action_press("jump")
+		_wp_jump = 14
+		_doubled = false
+	elif not p.is_on_floor() and p.velocity.y > -40.0 and ph < th - 0.2 and not _doubled and not p.burdened:
+		Input.action_release("jump")
+		_doubled = true
+		await get_tree().physics_frame
+		Input.action_press("jump")
+		_wp_jump = 12
+
+
+func _fight(p: Player) -> void:
+	## The armoury: strike a target in reach; raise the shield at fruit coming in.
+	for t: Dictionary in _level._targets:
+		var r: Rect2 = t["rect"]
+		if absf(r.get_center().x - p.global_position.x) < 26.0 and absf(r.get_center().y - p.global_position.y) < 40.0:
+			# stand and strike until it breaks
+			Input.action_release("move_right")
+			if Engine.get_physics_frames() % 24 == 0:
+				Input.action_press("attack")
+	var incoming := false
+	if _level.hazards:
+		for a: Node2D in _level.hazards._arrows:
+			if is_instance_valid(a) and a.global_position.distance_to(p.global_position) < 90.0 and not a.get_meta("deflected", false):
+				incoming = true
+	if incoming and p.has_shield:
+		Input.action_press("block")
+	else:
+		Input.action_release("block")
 
 
 func _ground_below(p: Player) -> bool:
@@ -104,7 +171,7 @@ func _finish(ok: bool, frames: int, max_x: float, respawns: int) -> void:
 		_level_id, "REACHED EXIT" if ok else "DID NOT FINISH", frames / 60.0, max_x / 16.0, respawns, _level.light_count,
 		_level.hazards.hits if _level.hazards else 0])
 	var f: Dictionary = SaveSystem.data.get("flags", {})
-	var notable := f.keys().filter(func(k: String) -> bool: return k == "burden_off" or k.contains("revealed") or k.begins_with("item_"))
+	var notable := f.keys().filter(func(k: String) -> bool: return k == "burden_off" or k == "has_roll" or k.begins_with("has_") or k.contains("revealed") or k.begins_with("item_") or k.contains("target") or k.contains("_done") or k.contains("blocks"))
 	if not notable.is_empty():
 		print("%s bot: flags %s" % [_level_id, ", ".join(notable)])
 	print("RESULT: %s" % ("PASS" if ok else "FAIL"))

@@ -39,3 +39,25 @@ A: junction. B: mid-climb. C: arbour. D: before the lions.
 
 - The arbour must be fair: the doze warning starts at 2 s, and players who stand up before 4 s keep the Roll.
 - The armoury is also the combat tutorial for stage 6. Keep it short and clear.
+
+## Built: greybox, 2026-12-01
+
+`game/data/levels/stage5.json`. A vertical stage: the junction at ground level, a 66-tile climb, then the lions and the Palace Beautiful along the summit. Borrows Stage 4's art and Stage 1's music until Stage 5's own exist.
+
+| Item | As built |
+|---|---|
+| New systems | Sword (Attack: F, I, gamepad B, a touch button once owned) and shield (hold Block: L, Shift, shoulders, a touch button) that sends any projectile back; the helmet raises Hope to 4; sword targets; fruit throwers; lion paw zones; wind gusts; the arbour rest; barriers that open and close with flags; events that wait for or skip on flags; flags a stage assumes on first entry; backdrops that stay on screen on a vertical stage |
+| Junction | Formalist and Christian talk; three signposts. Danger (left, into a dark wood) ends with Scroll 1 and a return to waystation A. Destruction (right, downhill) ends with a return to A. Difficulty is the climb |
+| The climb | 18 one-way ledges, 3 to 4 tiles apart, so the double jump is needed from the start; wind gusts push left near the top (and carry a jump to Scroll 2); checkpoints B and C |
+| The arbour | Action to sit: Hope is restored; the screen warms from 2 s; at 4 s Christian dozes and the Roll stays behind. The gate at the summit stays shut until he goes back for it |
+| Lions | Two paw zones of 5 tiles with a safe middle of 2 tiles. Each paw warns (a growing tint and a growl) for 0.8 s, then hurts for 0.5 s, every 2.4 s, the two half a cycle apart |
+| Palace Beautiful | The welcome; take the sword, break two targets; take the shield, block three pieces of fruit thrown through a hatch (the hatch lets fruit through, not Christian, and opens after both tasks); take the helmet; Scroll 3 in the library |
+| Dialogue | 24 lines (`content/dialogue/stage5.csv`) |
+| Tests | The bot now climbs by waypoints (`bot_path`), strikes targets and blocks fruit: 57 s, all armour. `stage5_test`: a 3 s rest keeps the Roll, a 5 s rest loses it and shuts the gate, taking the Roll opens it; the lions' middle is never hit, their reach is |
+
+Changes from the beat map:
+- The fruit thrower stands behind a hatch. In the first layout he stood in the open and a player could walk past him before he threw.
+- The Roll lost in the arbour is fetched by dropping back down the climb; there is no separate quicker route yet.
+- Training dummies, the thrower and the lions are plain shapes until their art exists.
+
+Still needed: art (the hill, the arbour, the palace and armoury, lions, Formalist, Hypocrisy, Timorous, Mistrust, Watchful, the four sisters), music, a roar, a sword swing and a shield clang; and the armoured Christian animation set (attack, block), which Stage 6 needs too.

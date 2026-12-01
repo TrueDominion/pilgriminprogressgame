@@ -29,6 +29,10 @@ var hazards: Hazards
 var _lamps: HopeLamps
 var _dust: Polygon2D             # the dusty parlour (stage 4): hides its route until settled
 var _permanent := {}             # hidden group id -> true when a reveal never fades
+var _targets: Array = []         # sword targets: {id, rect, hp, node}
+var _barriers: Array = []        # {node, open_when}
+var _warm: CanvasModulate        # the arbour's drowsy warmth (stage 5)
+var _wind_t := 0.0
 
 @onready var _camera: Camera2D = $Camera
 @onready var _world: Node2D = $World
@@ -44,6 +48,14 @@ func _ready() -> void:
 	def = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_DIR + level_id + ".json"))
 	if SaveSystem.data.is_empty():
 		SaveSystem.select(0)
+	# what a player always brings to this stage (the burden off, the Roll), set the first
+	# time it starts so a stage can also be opened on its own; later losses (the arbour) stay
+	var flags: Dictionary = SaveSystem.data.get("flags", {})
+	if not flags.get(level_id + "_entered", false):
+		for f: String in def.get("assumes", []):
+			flags[f] = true
+		flags[level_id + "_entered"] = true
+		SaveSystem.data["flags"] = flags
 	_build()
 	_spawn_player()
 	_update_hud()
@@ -193,7 +205,7 @@ func _build() -> void:
 				var r := Rect2(d["x"] * TILE, -d["top"] * TILE, (d["x1"] - d["x"]) * TILE, (d["top"] - d["h"]) * TILE)
 				var wall := _tex_poly(r, _tex("tex_timber"), _world, Color("352a52"))
 				wall.modulate = Color(0.75, 0.7, 0.85)
-			"fire", "cross", "sepulchre", "walls":
+			"fire", "cross", "sepulchre", "walls", "lion":
 				_draw_decor(d)
 			_:
 				_sprite("prop_" + str(d["kind"]), _tile_pos(d["x"], d["h"]))
@@ -251,6 +263,17 @@ func _build() -> void:
 			_dust.visible = false
 	for it: Dictionary in def.get("items", []):
 		_add_item(it)
+	for t: Dictionary in def.get("targets", []):
+		_add_target(t)
+	for b: Dictionary in def.get("barriers", []):
+		_add_barrier(b)
+	for r: Dictionary in def.get("rests", []):
+		var rp := _tile_pos(r["x"] + 0.5, r["h"])
+		_sprite("prop_" + str(r.get("look", "bench")), rp)
+		_interactables.append({"pos": rp, "kind": "rest", "data": r})
+		var f: Dictionary = SaveSystem.data.get("flags", {})
+		if f.get("%s_roll_lost" % level_id, false) and not f.get("has_roll", false):
+			_add_item(_roll_item(r))   # left behind before a reload
 	var saved_light: Array = SaveSystem.data.get("light", [])
 	var saved_scrolls: Array = SaveSystem.data.get("scrolls", [])
 	var flags: Dictionary = SaveSystem.data.get("flags", {})
@@ -284,7 +307,7 @@ func _build() -> void:
 		_add_sign(sg)
 	for ev: Dictionary in def.get("events", []):
 		_add_event(ev, flags)
-	if def.has("rocks") or def.has("arrows"):
+	if def.has("rocks") or def.has("arrows") or def.has("throwers") or def.has("swipes"):
 		hazards = Hazards.new()
 		_world.add_child(hazards)
 		hazards.setup(self)
@@ -310,6 +333,12 @@ func _layer(name: String, scroll: Vector2, bottom_y: float) -> Parallax2D:
 	var tex := _tex("layer_" + name)
 	var px := Parallax2D.new()
 	px.scroll_scale = scroll
+	if def.get("backdrop_fixed_y", false):
+		# a vertical stage (the hill): the backdrop keeps its place on screen as Christian
+		# climbs, instead of sliding away below him. A layer that does not scroll is placed
+		# from the top of the screen, so add where the screen top is when standing at h 0.
+		px.scroll_scale.y = 0.0
+		px.scroll_offset.y = 40.0 + get_viewport_rect().size.y / 2.0
 	add_child(px)
 	move_child(px, 0)
 	if tex == null:
@@ -332,7 +361,7 @@ func _build_backdrop() -> void:
 	add_child(sky)
 	var fill := ColorRect.new()
 	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fill.color = Color("1d1530")
+	fill.color = Color(str(def.get("fill", "1d1530")))   # behind every layer; a hillside green on the climb
 	sky.add_child(fill)
 	# added back to front with move_child(0), so add the nearest first. A stage can move
 	# each layer's bottom edge and tint it: "backdrop": {"near": [bottom_y, brightness], ...}
@@ -545,6 +574,13 @@ func _add_event(ev: Dictionary, flags: Dictionary) -> void:
 	_area(_tile_pos(ev["x"], ev.get("h", 0)) + Vector2(0, -48), Vector2(16, 160), func() -> void:
 		if SaveSystem.data["flags"].get(flag, false) or _busy:
 			return
+		# an event can wait for a flag, or be skipped while a flag is set (it stays armed)
+		for need: String in ev.get("if_flags", []):
+			if not SaveSystem.data["flags"].get(need, false):
+				return
+		for bar: String in ev.get("unless_flags", []):
+			if SaveSystem.data["flags"].get(bar, false):
+				return
 		SaveSystem.data["flags"][flag] = true
 		_run_event(ev))
 
@@ -687,6 +723,9 @@ func _use_item(entry: Dictionary) -> void:
 		t.tween_property(_dust, "color:a", 0.78, 2.0)
 	if it.has("gives"):
 		flags["item_" + str(it["gives"])] = true
+	if it.has("sets_flag"):
+		flags[str(it["sets_flag"])] = true
+		_sync_armour()
 	if it.has("reveals"):
 		_reveal(str(it["reveals"]))
 	if it.get("once", true):
@@ -722,6 +761,20 @@ func _draw_decor(d: Dictionary) -> void:
 		"sepulchre":
 			_rect_poly(Rect2(base + Vector2(-28, -40), Vector2(56, 40)), Color("6c677d"))
 			_rect_poly(Rect2(base + Vector2(-12, -26), Vector2(24, 26)), Color("1d1530"))
+		"lion":
+			# a chained lion beside the path (stage 5): body, mane, and the chain to its stake
+			var flip := -1.0 if d.get("faces", "right") == "left" else 1.0
+			var lion := Node2D.new()
+			lion.position = base
+			lion.scale.x = flip
+			_world.add_child(lion)
+			_rect_poly(Rect2(-14, -16, 24, 12), Color("a8906a"), lion)
+			_rect_poly(Rect2(6, -24, 12, 14), Color("85704f"), lion)
+			_rect_poly(Rect2(10, -20, 6, 6), Color("c9b48a"), lion)
+			_rect_poly(Rect2(-12, -4, 4, 4), Color("85704f"), lion)
+			_rect_poly(Rect2(4, -4, 4, 4), Color("85704f"), lion)
+			_rect_poly(Rect2(-30, -10, 18, 1), Color("6c677d"), lion)
+			_rect_poly(Rect2(-31, -14, 2, 14), Color("241a38"), lion)
 		"walls":
 			# the walled way (Isaiah 26:1): a high wall behind the climb
 			var r := Rect2(d["x"] * TILE, -float(d["top"]) * TILE, (float(d["x1"]) - d["x"]) * TILE, (float(d["top"]) - d["h"]) * TILE)
@@ -755,6 +808,143 @@ func _burden_falls(ev: Dictionary) -> void:
 	SaveSystem.data["flags"]["burden_off"] = true
 	SaveSystem.data["flags"]["has_roll"] = true
 
+
+func _roll_item(r: Dictionary) -> Dictionary:
+	return {"id": "roll", "x": r["x"] - 1, "h": r["h"], "hint": "HINT_TAKE", "sets_flag": "has_roll",
+		"lines": r.get("find_lines", []), "colour": "f4ead5", "look": "roll"}
+
+
+func _sync_armour() -> void:
+	## The armour of Palace Beautiful comes from the save: sword, shield, helmet (Hope 4).
+	var f: Dictionary = SaveSystem.data.get("flags", {})
+	player.has_sword = f.get("has_sword", false)
+	player.has_shield = f.get("has_shield", false)
+	var had := player.max_hope
+	player.max_hope = 4 if f.get("has_helmet", false) else 3
+	if player.max_hope > had:
+		player.hope += player.max_hope - had
+
+
+func _add_target(t: Dictionary) -> void:
+	## Something the sword can strike (training dummies now, Apollyon later).
+	var flag := "%s_target_%s" % [level_id, t["id"]]
+	if SaveSystem.data.get("flags", {}).get(flag, false):
+		return
+	var pos := _tile_pos(t["x"] + 0.5, t["h"])
+	var holder := Node2D.new()
+	holder.position = pos
+	_world.add_child(holder)
+	if _sprite("prop_" + str(t.get("look", "dummy")), Vector2.ZERO, holder) == null:
+		_rect_poly(Rect2(-1, -30, 2, 30), Color("85704f"), holder)
+		_rect_poly(Rect2(-7, -26, 14, 14), Color("241a38"), holder)
+		_rect_poly(Rect2(-6, -25, 12, 12), Color("c9b48a"), holder)
+		_rect_poly(Rect2(-4, -34, 8, 8), Color("c9b48a"), holder)
+	_targets.append({"id": t["id"], "rect": Rect2(pos + Vector2(-8, -34), Vector2(16, 34)), "hp": int(t.get("hp", 2)), "node": holder})
+
+
+func _on_attack(hitbox: Rect2) -> void:
+	for t: Dictionary in _targets.duplicate():
+		if not hitbox.intersects(t["rect"]):
+			continue
+		t["hp"] -= 1
+		var node: Node2D = t["node"]
+		var tw := create_tween()
+		tw.tween_property(node, "position:x", node.position.x + 2.0 * player.facing, 0.05)
+		tw.tween_property(node, "position:x", node.position.x, 0.08)
+		Audio.sfx("land", -2.0, 0.1, 1.4)
+		if t["hp"] <= 0:
+			_targets.erase(t)
+			SaveSystem.data["flags"]["%s_target_%s" % [level_id, t["id"]]] = true
+			var fade := create_tween()
+			fade.tween_property(node, "modulate:a", 0.0, 0.4)
+			fade.tween_callback(node.queue_free)
+
+
+func _add_barrier(b: Dictionary) -> void:
+	## A wall that is open while every flag in open_when is set, and closes again if one is
+	## cleared (the summit gate shuts when the Roll is lost in the arbour; the armoury hatch).
+	var nodes: Array = []
+	for r: Array in b["blocks"]:
+		nodes.append(_block(r[0], r[1], r[2], r[3], Color(str(b.get("colour", "6c677d")))))
+	var entry := {"nodes": nodes, "open_when": b["open_when"], "open": false}
+	_barriers.append(entry)
+	if _flags_all(b["open_when"]):
+		_set_barrier(entry, true, false)
+
+
+func _flags_all(names: Array) -> bool:
+	var f: Dictionary = SaveSystem.data.get("flags", {})
+	for n: String in names:
+		if not f.get(n, false):
+			return false
+	return true
+
+
+func _update_barriers() -> void:
+	for b: Dictionary in _barriers:
+		var want := _flags_all(b["open_when"])
+		if want != b["open"]:
+			_set_barrier(b, want, true)
+
+
+func _set_barrier(b: Dictionary, open: bool, animate: bool) -> void:
+	b["open"] = open
+	if animate and open:
+		Audio.sfx("checkpoint", -4.0)
+	for n: Node2D in b["nodes"]:
+		n.process_mode = Node.PROCESS_MODE_DISABLED if open else Node.PROCESS_MODE_INHERIT
+		if animate:
+			var t := create_tween()
+			t.tween_property(n, "modulate:a", 0.0 if open else 1.0, 0.6)
+		else:
+			n.modulate.a = 0.0 if open else 1.0
+
+
+func _update_wind(delta: float) -> void:
+	## Gusts near the top of the climb (stage 5): "wind": [{x0, x1, h0, h1, force, every, gust}].
+	_wind_t += delta
+	for w: Dictionary in def.get("wind", []):
+		var tx := player.global_position.x / TILE
+		var th := -player.global_position.y / TILE
+		if tx < w["x0"] or tx > w["x1"] or th < w["h0"] or th > w["h1"]:
+			continue
+		if fmod(_wind_t, float(w["every"])) < float(w["gust"]) and not player.frozen:
+			player.velocity.x += float(w["force"]) * delta
+
+
+func _rest(r: Dictionary) -> void:
+	## The arbour (stage 5): sitting restores Hope; staying too long dozes, and the Roll
+	## is left behind. The world warms from warn_s, the doze comes at doze_s (gdd: 2 s, 4 s).
+	_busy = true
+	player.hope = player.max_hope
+	Audio.sfx("checkpoint", -4.0)
+	await Dialogue.say(r.get("lines", []))
+	if _warm == null:
+		_warm = CanvasModulate.new()
+		add_child(_warm)
+	var t := 0.0
+	var dozed := false
+	while true:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+		var warmth := clampf((t - float(r.get("warn_s", 2.0))) / (float(r.get("doze_s", 4.0)) - float(r.get("warn_s", 2.0))), 0.0, 1.0)
+		_warm.color = Color.WHITE.lerp(Color(1.0, 0.82, 0.6), warmth)
+		if Input.is_action_pressed("move_left") or Input.is_action_pressed("move_right") or Input.is_action_pressed("jump"):
+			break
+		if t >= float(r.get("doze_s", 4.0)):
+			dozed = true
+			break
+	_warm.color = Color.WHITE
+	if dozed and SaveSystem.data["flags"].get("has_roll", false):
+		SaveSystem.data["flags"]["has_roll"] = false
+		SaveSystem.data["flags"]["%s_roll_lost" % level_id] = true
+		await Dialogue.say(r.get("doze_lines", []))
+		# the Roll stays where he slept (again, if he dozes a second time)
+		SaveSystem.data["flags"].erase("%s_used_roll" % level_id)
+		_add_item(_roll_item(r))
+	_busy = false
+	_save_progress()
+
 # ------------------------------------------------------------------ play
 
 func _spawn_player() -> void:
@@ -771,6 +961,9 @@ func _spawn_player() -> void:
 			_checkpoint_id = saved_cp
 	player.respawn_at(_checkpoint_pos)
 	player.failed.connect(func(_r: String) -> void: _respawn())
+	player.make_shield()
+	player.attacked.connect(_on_attack)
+	_sync_armour()
 	_lamps = HopeLamps.new()
 	_lamps.player = player
 	$HUD.add_child(_lamps)
@@ -798,6 +991,8 @@ func _physics_process(delta: float) -> void:
 		player.surface = "grass" if player.global_position.x >= float(def.get("field_from", 99999)) * TILE else "stone"
 	_update_town_fade()
 	_update_gloom()
+	_update_barriers()
+	_update_wind(delta)
 	if def.has("walk_only"):
 		var wo: Array = def["walk_only"]
 		var wx := player.global_position.x / TILE
@@ -841,7 +1036,7 @@ func _update_focus() -> void:
 			break
 	_prompt.visible = not _focus.is_empty() and not Dialogue.active
 	if _prompt.visible:
-		var key: String = {"read": "HINT_READ", "knock": "HINT_KNOCK", "item": str(_focus["data"].get("hint", "HINT_USE"))}.get(_focus["kind"], "HINT_TALK")
+		var key: String = {"read": "HINT_READ", "knock": "HINT_KNOCK", "rest": "HINT_REST", "item": str(_focus["data"].get("hint", "HINT_USE"))}.get(_focus["kind"], "HINT_TALK")
 		var btn: String = {"keys": "E", "pad": "X", "touch": tr("TOUCH_ACT")}[InputSetup.last_device]
 		_prompt.text = "%s  [%s]" % [tr(key), btn]
 
@@ -850,6 +1045,9 @@ func _interact(it: Dictionary) -> void:
 	var sg: Dictionary = it["data"]
 	if it["kind"] == "item":
 		_use_item(it)
+		return
+	if it["kind"] == "rest":
+		_rest(it["data"])
 		return
 	if it["kind"] == "knock":
 		_busy = true
