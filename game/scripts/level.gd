@@ -295,6 +295,8 @@ func _build() -> void:
 			var slab := Rect2(p[0] * TILE, -p[2] * TILE, (p[1] - p[0]) * TILE, 6)
 			_rect_poly(slab.grow(1), Color("241a38"), plat)
 			_tex_poly(slab, _tex("tex_rock"), plat)
+	for t: Dictionary in def.get("terrain", []):
+		_terrain(t)
 	for m: Array in def.get("mud", []):
 		_add_mud(m[0], m[1], m[2])
 	for m: Array in def.get("deep_mud", []):
@@ -738,6 +740,31 @@ func _build_panels() -> void:
 		spr.position = Vector2(float(d["x"]), float(d["y"]))
 		spr.z_index = int(d.get("z", 2))
 		_world.add_child(spr)
+
+
+func _terrain(t: Dictionary) -> void:
+	## def "terrain": [{"points": [[x, y], ...], "one_way": false}]: walkable surfaces traced
+	## from a painted panel, in world px, left to right. Any shape: slopes, steps, banks. A
+	## solid surface is closed down to "bottom" (world px, default 400); a one-way surface (a
+	## plank) is a thin strip Christian can jump up through.
+	var pts := PackedVector2Array()
+	for p: Array in t["points"]:
+		pts.append(Vector2(float(p[0]), float(p[1])))
+	if pts.size() < 2:
+		return
+	var body := StaticBody2D.new()
+	var poly := CollisionPolygon2D.new()
+	if t.get("one_way", false):
+		var under := PackedVector2Array()
+		for i in range(pts.size() - 1, -1, -1):
+			under.append(pts[i] + Vector2(0, 4))
+		poly.polygon = pts + under
+		poly.one_way_collision = true
+	else:
+		var bottom := float(t.get("bottom", 400))
+		poly.polygon = pts + PackedVector2Array([Vector2(pts[-1].x, bottom), Vector2(pts[0].x, bottom)])
+	body.add_child(poly)
+	_world.add_child(body)
 
 
 func _build_sprites() -> void:
@@ -1369,6 +1396,8 @@ func _spawn_player() -> void:
 	player.silhouette = _sil
 	if def.has("panels"):
 		player.z_index = 5   # in front of the painted panels
+	if def.has("terrain"):
+		player.floor_snap_length = 8.0   # keep his feet on painted slopes going down
 	if def.has("player_set"):
 		player.use_set(str(def["player_set"]), float(def.get("art_scale", 0.5)))
 	_world.add_child(player)

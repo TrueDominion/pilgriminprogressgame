@@ -1,0 +1,128 @@
+{
+ "_doc": "Art-first City test (design/style-tests/v2-c/art-first/README.md). The screen is one painted panel (env/city_c/panel_a.png, built by tools/build_art_first.py); collision is traced from that painting as terrain polylines (world px), so slopes, steps and the plank sit exactly on the art. The sky, far and mid layers still scroll behind it.",
+ "id": "city_art",
+ "title_key": "STAGE1_TITLE",
+ "next": "",
+ "style": "layered",
+ "env": "city_c",
+ "music": "stage1",
+ "art_scale": 0.5,
+ "player_set": "christian-c",
+ "bounds": [0, 41.5],
+ "spawn": [2.5, 0.2],
+ "reveal_seconds": 8,
+ "fall_limit": 5,
+ "camera_bottom": 99,
+ "field_from": 999,
+ "fill": "2a1a2e",
+ "layers": [
+  {
+   "name": "sky",
+   "scroll": [0.03, 0.3],
+   "bottom": 60,
+   "scale": 0.5,
+   "filter": "linear"
+  },
+  {
+   "name": "far",
+   "scroll": [0.15, 0.6],
+   "bottom": -5,
+   "scale": 0.5,
+   "base": 2,
+   "base_colour": "49526c"
+  },
+  {
+   "name": "mid",
+   "scroll": [0.4, 0.85],
+   "bottom": 30,
+   "scale": 0.5
+  }
+ ],
+ "embers": {
+  "amount": 20
+ },
+ "ground": {},
+ "solids": [
+  [
+   -4,
+   0,
+   14,
+   "invisible"
+  ],
+  [
+   41.5,
+   45,
+   14,
+   "invisible"
+  ]
+ ],
+ "platforms": [],
+ "terrain": [
+  {
+   "points": [
+    [-20.0, 2.5],
+    [100.0, 2.5],
+    [120.0, -1.5],
+    [145.0, -0.5],
+    [162.5, 6.5],
+    [177.5, 15.5],
+    [192.0, 25.5],
+    [196.0, 37.5]
+   ],
+   "_note": "left lane: a hump of lit cobbles, then the bank falls into the ditch"
+  },
+  {
+   "points": [
+    [190.0, 25.5],
+    [235.0, 23.5],
+    [270.0, 21.5]
+   ],
+   "one_way": true,
+   "_note": "plank over the ditch"
+  },
+  {
+   "points": [
+    [258.0, 28.5],
+    [269.0, 22.5],
+    [285.0, 12.5],
+    [300.0, 6.0],
+    [325.0, 3.0],
+    [665.5, 3.0],
+    [690.0, 3.0]
+   ],
+   "_note": "right bank rising to the lower lane, past the pool under the pipe"
+  },
+  {
+   "points": [
+    [367.5, 3.0],
+    [442.5, -53.5],
+    [567.5, -54.5],
+    [568.5, -49.5]
+   ],
+   "one_way": true,
+   "_note": "the stairs and the terrace above the pipe"
+  }
+ ],
+ "panels": [
+  {
+   "tex": "panel_a",
+   "x": 0,
+   "y": -182.5,
+   "z": 2
+  }
+ ],
+ "sprites": [],
+ "npcs": [],
+ "signs": [],
+ "checkpoints": [],
+ "scrolls": [],
+ "light_arcs": [],
+ "exit": {
+  "x": 40.5,
+  "h": -0.2,
+  "lines": [
+   "S1_END_01"
+  ]
+ },
+ "props": []
+}
