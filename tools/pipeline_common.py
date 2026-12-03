@@ -15,7 +15,9 @@ import numpy as np
 from PIL import Image
 
 REPO = Path(__file__).resolve().parent.parent
-PALETTE_PATH = REPO / "design" / "palette.gpl"
+import os
+# PIP_PALETTE picks another palette file (direction C uses design/palette-c.gpl)
+PALETTE_PATH = Path(os.environ["PIP_PALETTE"]) if os.environ.get("PIP_PALETTE") else REPO / "design" / "palette.gpl"
 
 KEY_COLOURS = {
     "magenta": (255, 0, 255),

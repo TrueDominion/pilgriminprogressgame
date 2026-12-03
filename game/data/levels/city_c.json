@@ -1,0 +1,353 @@
+{
+ "_doc": "The City of Destruction, art first (design/style-tests/v2-c/art-first/README.md). One painted strip, cut into panels env/city_c/city_<i>.png; collision (terrain) traced from the art. Written by tools/city_c_level.py; edit that, not this file.",
+ "id": "city_c",
+ "title_key": "STAGE1_TITLE",
+ "next": "",
+ "style": "layered",
+ "env": "city_c",
+ "music": "stage1",
+ "art_scale": 0.5,
+ "player_set": "christian-c",
+ "bounds": [0, 180.19],
+ "spawn": [3, 0.04000000000000001],
+ "reveal_seconds": 8,
+ "intro": [
+  "S1_HOME_01",
+  "S1_HOME_02",
+  "S1_HOME_03",
+  "S1_FAMILY_01"
+ ],
+ "intro_choice": {
+  "prompt": "S1_CHOICE_PROMPT",
+  "options": [
+   "S1_CHOICE_STAY",
+   "S1_CHOICE_GO"
+  ],
+  "stay_lines": [
+   "S1_DREAM_01"
+  ]
+ },
+ "fall_limit": 6,
+ "camera_bottom": 96,
+ "field_from": 999,
+ "fill": "2a1a2e",
+ "layers": [
+  {
+   "name": "sky",
+   "scroll": [0.03, 0.3],
+   "bottom": 60,
+   "scale": 0.5,
+   "filter": "linear"
+  },
+  {
+   "name": "far",
+   "scroll": [0.15, 0.6],
+   "bottom": -5,
+   "scale": 0.5,
+   "base": 2,
+   "base_colour": "49526c"
+  },
+  {
+   "name": "mid",
+   "scroll": [0.4, 0.85],
+   "bottom": 30,
+   "scale": 0.5
+  }
+ ],
+ "embers": {
+  "amount": 30
+ },
+ "ground": {},
+ "solids": [
+  [
+   -4,
+   0,
+   14,
+   "invisible"
+  ],
+  [
+   180.19,
+   184.19,
+   14,
+   "invisible"
+  ]
+ ],
+ "platforms": [],
+ "terrain": [
+  {
+   "points": [
+    [-20.0, 2.5],
+    [100.0, 2.5],
+    [117.5, -6.0],
+    [145.0, -6.0],
+    [165.0, 4.0],
+    [185.0, 16.0],
+    [202.5, 24.0],
+    [262.5, 24.0],
+    [280.0, 15.0],
+    [300.0, 6.0],
+    [325.0, -1.0],
+    [350.0, -3.0],
+    [461.5, -2.0],
+    [511.5, -31.0],
+    [675.0, -31.0],
+    [725.0, 4.0],
+    [1050.0, 4.0],
+    [1555.0, 4.0],
+    [1575.0, -5.0],
+    [1600.0, -17.0],
+    [1625.0, -26.0],
+    [1650.0, -35.0],
+    [1675.0, -40.0],
+    [1850.0, -40.0],
+    [1883.5, -24.0],
+    [1916.5, -9.5],
+    [1950.0, -1.0],
+    [1983.5, 2.0],
+    [2190.0, 1.0],
+    [2305.0, 3.0],
+    [2325.0, 1.0],
+    [2425.0, -11.0],
+    [2490.0, -22.0],
+    [2550.0, -32.0],
+    [2600.0, -38.0],
+    [2700.0, -41.0],
+    [2800.0, -36.5],
+    [2883.0, -30.0],
+    [2905.0, -30.0]
+   ],
+   "_note": "the road"
+  },
+  {
+   "points": [
+    [360.0, -24.0],
+    [413.5, -24.0]
+   ],
+   "one_way": true,
+   "_note": "crates_low"
+  },
+  {
+   "points": [
+    [371.5, -45.0],
+    [400.0, -45.0]
+   ],
+   "one_way": true,
+   "_note": "crates_high"
+  },
+  {
+   "points": [
+    [1284.0, -16.0],
+    [1299.0, -16.0]
+   ],
+   "one_way": true,
+   "_note": "barrel"
+  },
+  {
+   "points": [
+    [1235.0, -42.5],
+    [1276.0, -42.5]
+   ],
+   "one_way": true,
+   "_note": "cart"
+  },
+  {
+   "points": [
+    [1145.0, -72.0],
+    [1325.0, -72.0]
+   ],
+   "one_way": true,
+   "_note": "walkway"
+  },
+  {
+   "points": [
+    [1794.0, -62.0],
+    [1813.0, -62.0]
+   ],
+   "one_way": true,
+   "_note": "sc_barrel"
+  },
+  {
+   "points": [
+    [1751.5, -69.0],
+    [1791.0, -69.0]
+   ],
+   "one_way": true,
+   "_note": "sc_crates"
+  },
+  {
+   "points": [
+    [1739.0, -91.0],
+    [1837.5, -91.0]
+   ],
+   "one_way": true,
+   "_note": "scaffold"
+  }
+ ],
+ "panels": [
+  {
+   "tex": "city_0",
+   "x": 0.0,
+   "y": -185.0,
+   "z": 0
+  },
+  {
+   "tex": "city_1",
+   "x": 512.0,
+   "y": -185.0,
+   "z": 0
+  },
+  {
+   "tex": "city_2",
+   "x": 1024.0,
+   "y": -185.0,
+   "z": 0
+  },
+  {
+   "tex": "city_3",
+   "x": 1536.0,
+   "y": -185.0,
+   "z": 0
+  },
+  {
+   "tex": "city_4",
+   "x": 2048.0,
+   "y": -185.0,
+   "z": 0
+  },
+  {
+   "tex": "city_5",
+   "x": 2560.0,
+   "y": -185.0,
+   "z": 0
+  }
+ ],
+ "sprites": [],
+ "npcs": [
+  {
+   "id": "wife",
+   "x": 6.25,
+   "h": -0.16,
+   "colour": "c9b48a",
+   "speaker": "family",
+   "faces": "right"
+  },
+  {
+   "id": "townsfolk_a",
+   "x": 36.88,
+   "h": 1.94,
+   "colour": "a8906a",
+   "trigger_x": 34.38,
+   "lines": [
+    "S1_TOWN_01"
+   ],
+   "faces": "left"
+  },
+  {
+   "id": "townsfolk_b",
+   "x": 50.0,
+   "h": -0.25,
+   "colour": "85704f",
+   "trigger_x": 46.88,
+   "lines": [
+    "S1_TOWN_02"
+   ],
+   "faces": "right"
+  },
+  {
+   "id": "obstinate",
+   "x": 153.12,
+   "h": 0.95,
+   "colour": "c4513a",
+   "trigger_x": 145.0,
+   "lines": [
+    "S1_OBSTINATE_01",
+    "S1_CHRISTIAN_02",
+    "S1_OBSTINATE_02",
+    "S1_CHRISTIAN_03",
+    "S1_OBSTINATE_03",
+    "S1_PLIABLE_01",
+    "S1_OBSTINATE_04"
+   ],
+   "faces": "left"
+  },
+  {
+   "id": "pliable",
+   "x": 157.81,
+   "h": 1.74,
+   "colour": "f9d77e",
+   "trigger_x": 171.88,
+   "lines": [
+    "S1_PLIABLE_02",
+    "S1_CHRISTIAN_04"
+   ],
+   "follows": true,
+   "faces": "right"
+  }
+ ],
+ "signs": [
+  {
+   "id": "flee",
+   "lines": [
+    "S1_SIGN_01"
+   ],
+   "x": 54.22,
+   "h": -0.25
+  }
+ ],
+ "checkpoints": [
+  {
+   "id": "A",
+   "x": 59.69,
+   "h": -0.25
+  },
+  {
+   "id": "B",
+   "x": 106.88,
+   "h": 2.5
+  },
+  {
+   "id": "C",
+   "x": 134.38,
+   "h": -0.07
+  }
+ ],
+ "scrolls": [
+  {
+   "id": "s1_shelf",
+   "x": 24.11,
+   "h": 2.81
+  },
+  {
+   "id": "s1_awning",
+   "x": 78.31,
+   "h": 4.5
+  },
+  {
+   "id": "s1_ledge",
+   "x": 111.77,
+   "h": 5.69
+  }
+ ],
+ "light_arcs": [
+  [10, 15, -1.43, 3],
+  [24, 29, 0.15, 3],
+  [38, 43, 1.94, 3],
+  [52, 57, -0.25, 3],
+  [66, 71, -0.25, 3],
+  [80, 85, -0.25, 3],
+  [94, 99, -0.25, 3],
+  [108, 113, 2.5, 3],
+  [122, 127, -0.12, 3],
+  [136, 141, -0.09, 3],
+  [150, 155, 0.85, 3],
+  [164, 169, 2.49, 3]
+ ],
+ "exit": {
+  "x": 178.19,
+  "h": 2.03,
+  "lines": [
+   "S1_END_01"
+  ]
+ },
+ "props": []
+}

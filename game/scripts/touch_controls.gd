@@ -11,12 +11,14 @@ const DEADZONE := 0.3
 
 var opacity := 0.6
 var buttons := [
-	{"action": "jump", "label": "TOUCH_JUMP", "radius": 20.0},
-	{"action": "action", "label": "TOUCH_ACT", "radius": 16.0},
+	{"action": "jump", "label": "TOUCH_JUMP", "radius": 20.0, "plate": "btn_big"},
+	{"action": "action", "label": "TOUCH_ACT", "radius": 16.0, "plate": "btn_mid"},
 	# shown once Christian has the sword and shield (stage 5)
-	{"action": "attack", "label": "TOUCH_ATTACK", "radius": 14.0, "needs": "has_sword"},
-	{"action": "block", "label": "TOUCH_BLOCK", "radius": 14.0, "needs": "has_shield"},
+	{"action": "attack", "label": "TOUCH_ATTACK", "radius": 14.0, "needs": "has_sword", "plate": "btn_small"},
+	{"action": "block", "label": "TOUCH_BLOCK", "radius": 14.0, "needs": "has_shield", "plate": "btn_small"},
 ]
+## Brass-and-oak sprites from the UI kit (UiKit), 2 art px per view px; drawn shapes if missing.
+var _tex := {}
 var _stick_finger := -1
 var _stick_origin := Vector2.ZERO
 var _stick_vec := Vector2.ZERO
@@ -29,6 +31,12 @@ func _ready() -> void:
 	visible = DisplayServer.is_touchscreen_available()
 	InputSetup.device_changed.connect(func(d: String) -> void: visible = d == "touch" or DisplayServer.is_touchscreen_available())
 	get_viewport().size_changed.connect(queue_redraw)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for n in ["btn_big", "btn_big_on", "btn_mid", "btn_mid_on", "btn_small", "btn_small_on", "ring", "knob",
+			"glyph_jump", "glyph_action", "glyph_attack", "glyph_block"]:
+		var t := UiKit.tex(n)
+		if t:
+			_tex[n] = t
 
 
 func _active_buttons() -> Array:
@@ -96,7 +104,32 @@ func _set_axis(neg: String, pos: String, v: float) -> void:
 		Input.action_press(pos, v)
 
 
+func _sprite(name: String, c: Vector2, alpha: float, lift := 0.0) -> void:
+	## Draws a kit sprite centred on c at half scale (whole view px, so no half-pixel blur).
+	var t: Texture2D = _tex[name]
+	var sz := t.get_size() * 0.5
+	draw_texture_rect(t, Rect2((c - sz / 2.0 + Vector2(0, lift)).round(), sz), false, Color(1, 1, 1, alpha))
+
+
 func _draw() -> void:
+	if _tex.size() < 12:
+		_draw_shapes()
+		return
+	var lay := _layout()
+	var stick_c: Vector2 = _stick_origin if _stick_finger != -1 else lay["stick"]
+	var held := _stick_finger != -1
+	_sprite("ring", stick_c, opacity * (1.0 if held else 0.8))
+	_sprite("knob", stick_c + _stick_vec * STICK_RADIUS, minf(1.0, opacity + 0.25))
+	for b: Dictionary in _active_buttons():
+		var c: Vector2 = lay["buttons"][b["action"]]
+		var down: bool = b["action"] in _button_fingers.values()
+		var plate: String = b["plate"] + ("_on" if down else "")
+		# a pressed button sinks one pixel and lights up gold
+		_sprite(plate, c, 1.0 if down else opacity, 1.0 if down else 0.0)
+		_sprite("glyph_" + str(b["action"]), c, 1.0 if down else minf(1.0, opacity + 0.2), 1.0 if down else 0.0)
+
+
+func _draw_shapes() -> void:
 	var lay := _layout()
 	var ink := Color("241a38", opacity)
 	var parch := Color("f4ead5", opacity)

@@ -37,6 +37,12 @@ var _dark: CanvasModulate        # the Valley of the Shadow (stage 6): near blac
 var _lamp: PointLight2D          # Christian's lamp, the only light in the dark
 var _fill: ColorRect             # the colour behind the backdrop (sits outside the world's canvas)
 var _wind_t := 0.0
+var _sil := false                # direction A (design/art-bible-v2.md): silhouettes, smooth hi-res rendering
+var _layered := false            # direction C (design/style-tests/v2-c/README.md): art at 2x density, layered ground
+const EDGE_SHADER := preload("res://scripts/eroded_edge.gdshader")
+var _art := 0.5                  # world px per art px for direction C art (def "art_scale")
+const INK := Color("07050b")     # the silhouette black
+const RIM := Color(1.0, 0.78, 0.48, 0.35)   # warm light along the top edge of silhouettes
 
 @onready var _camera: Camera2D = $Camera
 @onready var _world: Node2D = $World
@@ -50,6 +56,10 @@ func _ready() -> void:
 	if requested_id != "":
 		level_id = requested_id
 	def = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_DIR + level_id + ".json"))
+	_sil = str(def.get("style", "")) == "silhouette"
+	_layered = str(def.get("style", "")) == "layered"
+	_art = float(def.get("art_scale", 0.5))
+	_set_view(_sil)
 	if SaveSystem.data.is_empty():
 		SaveSystem.select(0)
 	# what a player always brings to this stage (the burden off, the Roll), set the first
@@ -63,12 +73,46 @@ func _ready() -> void:
 	_build()
 	_spawn_player()
 	_update_hud()
+	_guide_mode.call_deferred()
 	_playtime_start = Time.get_ticks_msec() / 1000.0
 	Audio.music(str(def.get("music", level_id)))
 	if def.has("intro") and str(SaveSystem.data.get("checkpoint", "")) == "" and not SaveSystem.data.get("flags", {}).get(level_id + "_intro", false):
 		_run_intro()
 	else:
 		_show_card()
+
+
+func _guide_mode() -> void:
+	## Art tooling (web only): ?guide=1 hides the HUD, touch controls and Christian so the
+	## screen can be captured as a layout guide for painted panels; ?guide=2 also hides the
+	## distant layers and paints the sky magenta (the near plane alone, ready to key).
+	if not OS.has_feature("web"):
+		return
+	var g := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('guide') || ''", true))
+	if g == "":
+		return
+	$HUD.visible = false
+	player.visible = false
+	for c in get_children() + _camera.get_children():
+		if c is CPUParticles2D or (g == "2" and c is Parallax2D and c.z_index < 20):
+			c.visible = false
+	if g == "2" and _fill:
+		_fill.color = Color("ff00ff")
+
+
+func _set_view(smooth: bool) -> void:
+	## Pixel stages draw at 480x270 scaled by whole numbers; a silhouette stage draws at the
+	## screen's own resolution with smooth filtering (the world keeps the same units).
+	var root := get_tree().root
+	ScreenFit.smooth = smooth
+	root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	root.snap_2d_transforms_to_pixel = not smooth
+	root.snap_2d_vertices_to_pixel = not smooth
+
+
+func _exit_tree() -> void:
+	if _sil:
+		_set_view(false)   # the title and the pixel stages expect the pixel view
 
 
 # ------------------------------------------------------------------ building
@@ -108,6 +152,8 @@ func _sprite(name: String, bottom_centre: Vector2, parent: Node = _world) -> Spr
 	spr.texture = tex
 	spr.centered = false
 	spr.position = (bottom_centre - Vector2(tex.get_width() / 2.0, tex.get_height())).round()
+	if _sil:
+		spr.self_modulate = INK
 	parent.add_child(spr)
 	return spr
 
@@ -131,6 +177,13 @@ func _solid(x0: float, x1: float, h: float, kind := "") -> void:
 	shape.position = rect.get_center()
 	body.add_child(shape)
 	_world.add_child(body)
+	if _layered:
+		_layered_solid(x0, x1, h, kind)
+		return
+	if _sil and kind != "invisible":
+		var base := _ground_h(x0, x1) if kind in ["crates", "cart", "hedge", "cover"] else -12.0
+		_ink_rect(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, (h - base) * TILE))
+		return
 	match kind:
 		"invisible":
 			return
@@ -173,8 +226,19 @@ func _platform(x0: float, x1: float, h: float, parent: Node = _world, colour := 
 	shape.position = Vector2((x0 + x1) * TILE / 2.0, -h * TILE + 2)
 	body.add_child(shape)
 	parent.add_child(body)
-	_rect_poly(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), colour, body)
+	if _layered and colour == Color("8a5a34"):
+		pass   # drawn by _layered_platform (its look is the platform's 4th element)
+	elif _sil and colour == Color("8a5a34"):
+		_ink_rect(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), body)
+	else:
+		_rect_poly(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), colour, body)
 	return body
+
+
+func _ink_rect(r: Rect2, parent: Node = _world) -> void:
+	## A silhouette block: black, with a thin warm rim of light along its top edge.
+	_rect_poly(r, INK, parent)
+	_rect_poly(Rect2(r.position, Vector2(r.size.x, 0.75)), RIM, parent)
 
 
 func _label(text: String, pos: Vector2, colour := Color("c9b48a")) -> Label:
@@ -224,11 +288,15 @@ func _build() -> void:
 			_solid(s[0], s[1], s[2], s[3])
 	for p: Array in def.get("platforms", []):
 		var plat := _platform(p[0], p[1], p[2])
+		if _layered:
+			_layered_platform(p, plat)
 		if p.size() > 3 and p[3] == "slab" and _tex("tex_rock"):
 			# a stone slab over a rock: the shelter from arrows (stage 3)
 			var slab := Rect2(p[0] * TILE, -p[2] * TILE, (p[1] - p[0]) * TILE, 6)
 			_rect_poly(slab.grow(1), Color("241a38"), plat)
 			_tex_poly(slab, _tex("tex_rock"), plat)
+	for t: Dictionary in def.get("terrain", []):
+		_terrain(t)
 	for m: Array in def.get("mud", []):
 		_add_mud(m[0], m[1], m[2])
 	for m: Array in def.get("deep_mud", []):
@@ -328,7 +396,7 @@ func _build() -> void:
 	var b: Array = def["bounds"]
 	_camera.limit_left = int(b[0] * TILE)
 	_camera.limit_right = int(b[1] * TILE)
-	_camera.limit_bottom = 6 * TILE
+	_camera.limit_bottom = int(def.get("camera_bottom", 6 * TILE))   # lower: less ground on screen
 
 
 var _town_layers: Array[Parallax2D] = []
@@ -360,6 +428,12 @@ func _layer(name: String, scroll: Vector2, bottom_y: float) -> Parallax2D:
 
 
 func _build_backdrop() -> void:
+	if _sil or _layered:
+		_build_backdrop_sil()
+		if _layered:
+			_build_sprites()
+			_build_panels()
+		return
 	# Parallax: sky, distant city, street houses, near walls (back to front). Layers are
 	# mirrored copies, so they repeat without a seam. The town layers fade out past the gate.
 	var sky := CanvasLayer.new()
@@ -392,6 +466,329 @@ func _build_backdrop() -> void:
 	glow.position = Vector2(520, -120)
 	light.add_child(glow)
 	_layer("sky", Vector2(0.05, 0.5), _bd_y(bd, "sky", -40))
+
+
+func _build_backdrop_sil() -> void:
+	## def "layers", back to front: {"name", "scroll": [x, y], "bottom": world y of the
+	## layer's bottom edge, "scale": texture px to world px, "tint": colour (fog: farther is
+	## lighter), "glow": window light strength, "base": height in world px of a solid band behind the
+	## layer's lower part, "front": true to draw over the world}.
+	## Textures: assets/env/<env>_v2/layer_<name>.png (tools/build_v2_layers.py).
+	var sky := CanvasLayer.new()
+	sky.layer = -10
+	add_child(sky)
+	_fill = ColorRect.new()
+	_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fill.color = Color(str(def.get("fill", "1d1530")))
+	sky.add_child(_fill)
+	var dir := "res://assets/env/%s_v2/" % def.get("env", level_id)
+	if _layered:
+		dir = "res://assets/env/%s/" % def.get("env", level_id)   # direction C: layers sit with the other art
+	var order := 0
+	for l: Dictionary in def.get("layers", []):
+		var path: String = dir + ("%s.png" if _layered else "layer_%s.png") % l["name"]
+		if not ResourceLoader.exists(path):
+			continue
+		var tex: Texture2D = load(path)
+		var sc := float(l.get("scale", 0.25))
+		var px := Parallax2D.new()
+		px.scroll_scale = Vector2(l["scroll"][0], l["scroll"][1])
+		px.repeat_size = Vector2(tex.get_width() * sc, 0)
+		px.repeat_times = maxi(3, ceili(float(ScreenFit.max_view.x) / px.repeat_size.x) + 2)   # narrow layers still cover the widest view
+		if l.get("front", false):
+			px.z_index = 20
+			add_child(px)
+		else:
+			add_child(px)
+			move_child(px, order)
+			order += 1
+		if l.has("base"):
+			# a solid band behind the layer's lower part, so no sky shows between buildings
+			var band := Polygon2D.new()
+			var top := float(l["bottom"]) - float(l["base"])
+			band.polygon = PackedVector2Array([Vector2(0, top), Vector2(px.repeat_size.x, top),
+				Vector2(px.repeat_size.x, top + 400), Vector2(0, top + 400)])
+			band.color = Color(str(l.get("base_colour", l.get("tint", "000000"))))
+			px.add_child(band)
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.centered = false
+		spr.scale = Vector2(sc, sc)
+		if str(l.get("filter", "")) == "linear":
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # a soft painted sky behind the pixels
+		spr.position = Vector2(0, float(l["bottom"]) - tex.get_height() * sc)
+		if l.has("tint"):
+			spr.modulate = Color(str(l["tint"]))
+		px.add_child(spr)
+		var glow_path: String = dir + "layer_%s_glow.png" % l["name"]
+		if l.get("glow", 0.0) > 0.0 and ResourceLoader.exists(glow_path):
+			var g := Sprite2D.new()
+			g.texture = load(glow_path)
+			g.centered = false
+			g.scale = spr.scale
+			g.position = spr.position
+			g.modulate = Color(1, 1, 1, float(l["glow"]))
+			var mat := CanvasItemMaterial.new()
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			g.material = mat
+			px.add_child(g)
+			var t := create_tween().set_loops()   # candlelight: a slow, uneven breathing
+			t.tween_property(g, "modulate:a", float(l["glow"]) * 0.8, 1.7).set_trans(Tween.TRANS_SINE)
+			t.tween_property(g, "modulate:a", float(l["glow"]), 2.3).set_trans(Tween.TRANS_SINE)
+	if def.has("embers"):
+		_add_embers(def["embers"])
+
+
+func _add_embers(e: Dictionary) -> void:
+	## Drifting embers and ash across the screen, carried by the camera.
+	var p := CPUParticles2D.new()
+	p.amount = int(e.get("amount", 40))
+	p.lifetime = 7.0
+	p.preprocess = 7.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(300, 170)
+	p.direction = Vector2(0.4, -1)
+	p.spread = 35.0
+	p.gravity = Vector2(6, -4)
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 12.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.4
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.7, 0.35, 0.0))
+	ramp.add_point(0.2, Color(1.0, 0.72, 0.38, 0.9))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1.0, 0.5, 0.25, 0.0))
+	p.color_ramp = ramp
+	p.z_index = 15
+	_camera.add_child(p)
+
+
+# ------------------------------------------------------------------ direction C: layered ground
+
+func _env_tex(name: String) -> Texture2D:
+	var path := "res://assets/env/%s/%s.png" % [def.get("env", level_id), name]
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+func _art_sprite(name: String, pos: Vector2, parent: Node = _world, flip := false, anchor := Vector2(0.5, 1.0)) -> Sprite2D:
+	## A direction C sprite at art scale; pos is where its anchor sits (default: bottom centre).
+	var tex := _env_tex(name)
+	if tex == null:
+		return null
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.scale = Vector2(_art, _art)
+	spr.flip_h = flip
+	spr.position = pos - Vector2(tex.get_width(), tex.get_height()) * _art * anchor
+	parent.add_child(spr)
+	return spr
+
+
+func _strip(name: String, x0: float, x1: float, top: float, parent: Node = _world) -> Sprite2D:
+	## A texture repeated across [x0, x1] (world px), anchored to the world so it never slides.
+	var tex := _env_tex(name)
+	if tex == null:
+		return null
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.region_enabled = true
+	spr.region_rect = Rect2(x0 / _art, 0, (x1 - x0) / _art, tex.get_height())
+	spr.scale = Vector2(_art, _art)
+	spr.position = Vector2(x0, top)
+	parent.add_child(spr)
+	return spr
+
+
+func _ground_mat(spr: Sprite2D, opts: Dictionary) -> void:
+	## scripts/eroded_edge.gdshader on a direction C ground piece: crumbled ends, dithered seams.
+	if spr == null:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = EDGE_SHADER
+	var size := spr.region_rect.size if spr.region_enabled else spr.texture.get_size()
+	mat.set_shader_parameter("len_px", size.x)
+	mat.set_shader_parameter("height_px", size.y)
+	for k: String in opts:
+		mat.set_shader_parameter(k, opts[k])
+	spr.material = mat
+
+
+func _plain(s: Array) -> bool:
+	return s.size() < 4 or str(s[3]) == ""
+
+
+func _layered_solid(x0: float, x1: float, h: float, kind: String) -> void:
+	## Plain ground: the street in cross-section (cobbles over earth and brick), dark fill
+	## below, and a crumbling end with roots wherever the ground stops. Other kinds are
+	## props standing on the ground (their texture has the kind's name).
+	if kind == "invisible" or kind == "wall":
+		return
+	var gd: Dictionary = def.get("ground", {})
+	if kind != "":
+		_art_sprite(kind, Vector2((x0 + x1) * TILE / 2.0, -_ground_h(x0, x1) * TILE + 1.0))
+		return
+	var top := -h * TILE
+	var right := true
+	var left := true
+	var lower_left := false   # a step down to more street on the left, not a drop
+	var higher_right := false # the next street up is on the right: run the earth on under it
+	for o: Array in def["solids"]:
+		if not _plain(o):
+			continue
+		if is_equal_approx(float(o[0]), x1) and float(o[2]) >= h:
+			right = false
+			higher_right = float(o[2]) > h
+		if is_equal_approx(float(o[1]), x0):
+			lower_left = float(o[2]) < h
+			left = lower_left
+	_strip(str(gd.get("tex", "ground")), x0 * TILE, x1 * TILE + (16.0 if higher_right else 0.0), top)
+	var gtex := _env_tex(str(gd.get("tex", "ground")))
+	var depth := gtex.get_height() * _art if gtex else 0.0
+	var bottom := top + depth
+	if gd.has("under"):
+		# what lies under the street: foundations, roots, stones, a lower dirt floor. Raised
+		# street gets a second strip at the floor's own level so the floor runs through.
+		var own := top + depth - float(gd.get("under_overlap", 2))
+		var floor_top := float(gd.get("under_floor", own))
+		var parts := []   # [texture name, top], drawn in order
+		var fade := float(gd.get("under_fade", 6))
+		if own < floor_top - 1.0 and gd.has("under_fill"):
+			# raised street: the shared floor runs level, and earth is stacked above it up to
+			# this street, each piece dissolving into the one below
+			# fill pieces stacked upward from just below the floor's top until the street's own
+			# strip covers the rest; then the floor, whose dithered top lands on fill
+			var fh := _env_tex(str(gd["under_fill"])).get_height() * _art
+			var ground_bottom := own + float(gd.get("under_overlap", 2))
+			var skip := float(gd.get("under_floor_skip", 0))   # art rows of the floor strip's top left out
+			var y := floor_top + skip * _art + fade * _art + 2.0 - fh
+			var fills := []
+			while true:
+				fills.push_front([str(gd["under_fill"]), y])
+				if y <= ground_bottom:
+					break
+				y -= fh - fade * _art
+			parts.append_array(fills)
+			parts.append([str(gd["under"]), floor_top + skip * _art, skip])
+		else:
+			parts.append([str(gd["under"]), own])
+		for part: Array in parts:
+			var u := _strip(part[0], x0 * TILE, x1 * TILE + (16.0 if higher_right else 0.0), part[1])
+			if u == null:
+				continue
+			if part.size() > 2 and float(part[2]) > 0.0:
+				u.region_rect.position.y = float(part[2])
+				u.region_rect.size.y -= float(part[2])
+			bottom = maxf(bottom, part[1] + u.region_rect.size.y * _art)
+			var cut_left: bool = left and not lower_left
+			var opts := {"fade_top": fade}
+			if lower_left:
+				opts["fade_left"] = float(gd.get("under_side_fade", 10))   # melt into the lower street's earth
+			if (right or cut_left) and gd.has("under_mask"):
+				opts.merge({"use_mask": true, "mask": _env_tex(str(gd["under_mask"])), "cut_left": cut_left, "cut_right": right})
+			_ground_mat(u, opts)
+	_rect_poly(Rect2(x0 * TILE, bottom - 1, (x1 - x0) * TILE, 600), Color(str(gd.get("fill", "1a1214"))))
+	var cap := str(gd.get("end", "end_right"))
+	var over := float(gd.get("end_overhang", 6))
+	if right:
+		_ground_mat(_art_sprite(cap, Vector2(x1 * TILE + over, top), _world, false, Vector2(1.0, 0.0)), _cap_fade(gd, true))
+	var step := false
+	for o: Array in def["solids"]:
+		if _plain(o) and is_equal_approx(float(o[1]), x0) and float(o[2]) < h:
+			step = true
+	if step and gd.has("step"):
+		_ground_mat(_art_sprite(str(gd["step"]), Vector2(x0 * TILE + float(gd.get("step_overlap", 20)), top), _world, false, Vector2(1.0, 0.0)),
+			{"fade_right": float(gd.get("end_fade", 12)), "fade_bottom": float(gd.get("end_fade_bottom", 18))})
+	elif left:
+		_ground_mat(_art_sprite(cap, Vector2(x0 * TILE - over, top), _world, true, Vector2(0.0, 0.0)), _cap_fade(gd, false))
+
+
+func _cap_fade(gd: Dictionary, right_end: bool) -> Dictionary:
+	## A street end dissolves into the street strip on its inner side and into the earth below.
+	var w := float(gd.get("end_fade", 12))
+	var o := {"fade_bottom": float(gd.get("end_fade_bottom", 18))}
+	o["fade_left" if right_end else "fade_right"] = w
+	return o
+
+
+func _layered_platform(p: Array, body: Node) -> void:
+	## A ledge's look: "plank" (default) repeats across it; any other name is one sprite
+	## whose top edge is the ledge (a balcony, a cart's awning).
+	var look := str(p[3]) if p.size() > 3 else "plank"
+	var top := -float(p[2]) * TILE
+	if look == "plank":
+		_strip("plank", float(p[0]) * TILE, float(p[1]) * TILE, top - 1.0, body)
+	elif look != "none":
+		_art_sprite(look, Vector2((float(p[0]) + float(p[1])) * TILE / 2.0, top - 1.0), body, false, Vector2(0.5, 0.0))
+
+
+func _build_panels() -> void:
+	## def "panels": [{"tex", "x", "y"}]: painted near-plane panels (houses, street and the
+	## ground under it as one piece of art), top-left at world px x, y. Painted from a capture
+	## of the level's own layout, so the street in the art sits on the street's collision.
+	## They draw over the tiled street art; Christian and the props he touches draw over them.
+	for d: Dictionary in def.get("panels", []):
+		var tex := _env_tex(str(d["tex"]))
+		if tex == null:
+			continue
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.centered = false
+		spr.scale = Vector2(_art, _art)
+		spr.position = Vector2(float(d["x"]), float(d["y"]))
+		spr.z_index = int(d.get("z", 0))   # built first, so NPCs, signs and motes draw over it
+		_world.add_child(spr)
+
+
+func _terrain(t: Dictionary) -> void:
+	## def "terrain": [{"points": [[x, y], ...], "one_way": false}]: walkable surfaces traced
+	## from a painted panel, in world px, left to right. Any shape: slopes, steps, banks. A
+	## solid surface is closed down to "bottom" (world px, default 400); a one-way surface (a
+	## plank) is a thin strip Christian can jump up through.
+	var pts := PackedVector2Array()
+	for p: Array in t["points"]:
+		pts.append(Vector2(float(p[0]), float(p[1])))
+	if pts.size() < 2:
+		return
+	var body := StaticBody2D.new()
+	var poly := CollisionPolygon2D.new()
+	if t.get("one_way", false):
+		var under := PackedVector2Array()
+		for i in range(pts.size() - 1, -1, -1):
+			under.append(pts[i] + Vector2(0, 4))
+		poly.polygon = pts + under
+		poly.one_way_collision = true
+	else:
+		var bottom := float(t.get("bottom", 400))
+		poly.polygon = pts + PackedVector2Array([Vector2(pts[-1].x, bottom), Vector2(pts[0].x, bottom)])
+	body.add_child(poly)
+	_world.add_child(body)
+
+
+func _build_sprites() -> void:
+	## def "sprites": [{"tex", "x" (tiles, centre), "h" (tiles, bottom), "z", "flip",
+	## "top": true to anchor by the top edge instead}]: house fronts, lamps, drains, roots.
+	var gd: Dictionary = def.get("ground", {})
+	if gd.has("pit"):
+		# the dark inside each drop between two runs of street, so a gap reads as a drop
+		var runs := []
+		for o: Array in def["solids"]:
+			if _plain(o) and float(o[2]) < 10.0:
+				runs.append(o)
+		runs.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+		for i in range(runs.size() - 1):
+			var a: Array = runs[i]
+			var b: Array = runs[i + 1]
+			if float(b[0]) > float(a[1]) + 0.01:
+				var y := -maxf(float(a[2]), float(b[2])) * TILE + 4.0
+				_rect_poly(Rect2(float(a[1]) * TILE - 8, y, (float(b[0]) - float(a[1])) * TILE + 16, 800), Color(str(gd["pit"])))
+	for d: Dictionary in def.get("sprites", []):
+		var anchor := Vector2(0.5, 0.0 if d.get("top", false) else 1.0)
+		var spr := _art_sprite(str(d["tex"]), _tile_pos(float(d["x"]), float(d.get("h", 0))), _world, d.get("flip", false), anchor)
+		if spr:
+			spr.z_index = int(d.get("z", 0))
 
 
 func _bd_y(bd: Dictionary, name: String, fallback: float) -> float:
@@ -492,6 +889,8 @@ func _add_npc(npc: Dictionary, flags: Dictionary) -> void:
 		spr.flip_h = str(npc.get("faces", "left")) == "right"
 		spr.position = Vector2(-spr.texture.get_width() / 2.0, -spr.texture.get_height())
 		spr.name = "Sprite"
+		if _sil:
+			spr.self_modulate = INK
 		spr.set_meta("faces", str(npc.get("faces", "left")))
 		body.add_child(spr)
 		# gentle idle: a 1 px bob, offset per character so they do not move in step
@@ -994,6 +1393,13 @@ func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate()
 	# the burden comes off at the Cross (stage 4) and stays off
 	player.burdened = not SaveSystem.data.get("flags", {}).get("burden_off", false)
+	player.silhouette = _sil
+	if def.has("panels"):
+		player.z_index = 5   # in front of the painted panels
+	if def.has("terrain"):
+		player.floor_snap_length = 8.0   # keep his feet on painted slopes going down
+	if def.has("player_set"):
+		player.use_set(str(def["player_set"]), float(def.get("art_scale", 0.5)))
 	_world.add_child(player)
 	var sp: Array = def["spawn"]
 	_checkpoint_pos = _tile_pos(sp[0], sp[1])
@@ -1009,6 +1415,8 @@ func _spawn_player() -> void:
 	_sync_armour()
 	_lamps = HopeLamps.new()
 	_lamps.player = player
+	_lamps.stats = _hud_stats
+	_lamps.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	$HUD.add_child(_lamps)
 	_camera.global_position = player.global_position + Vector2(0, -40)
 	_camera.reset_smoothing()
@@ -1020,7 +1428,9 @@ func _physics_process(delta: float) -> void:
 	player.frozen = _busy or Dialogue.active or _fading
 	if player.global_position.y > def.get("fall_limit", 10) * TILE and not _fading:
 		_respawn()
-	_camera.global_position = (player.global_position + Vector2(0, -40)).round()
+	var cam := player.global_position + Vector2(0, -40)
+	var d := float(ScreenFit.art_density)
+	_camera.global_position = cam if _sil else (cam * d).round() / d   # whole art pixels
 	for r: Array in def.get("camera_regions", []):
 		# separate areas (an optional detour) keep the camera inside their own walls
 		var tx := player.global_position.x / TILE
@@ -1309,19 +1719,93 @@ func _update_hud() -> void:
 		if s["id"] in SaveSystem.data.get("scrolls", []):
 			got += 1
 	_hud_stats.text = "%s %d   %s %d/%d" % [tr("HUD_LIGHT"), light_count, tr("HUD_SCROLLS"), got, total_scrolls]
+	if _lamps:
+		_lamps.set_counts(light_count, got, total_scrolls)
 
 
-## Hope as small lamps under the stats, top left of the safe area (gdd.md 5).
+## The HUD (gdd.md 5), top left of the safe area: an oak plaque with the lantern (light
+## gathered) and the sealed scroll (scrolls found), and Hope as a row of candles under it.
+## Art from assets/ui/kit_c (UiKit). Without the kit the old text label and lamps show.
 class HopeLamps extends Control:
 	var player: Player
+	var stats: Label             # the scene's text label, used when the kit is missing
+	var _kit := false
+	var _light: Label
+	var _scrolls: Label
+	var _lantern: TextureRect
+	var _plaque: PanelContainer
+	var _lit: Texture2D
+	var _out: Texture2D
+	var _last_light := -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := UiKit.nine("plaque", Vector4(6, 6, 6, 6), Vector4(6, 3, 8, 3))
+		_lit = UiKit.tex("candle_lit")
+		_out = UiKit.tex("candle_out")
+		_kit = sb != null and _lit != null and _out != null
+		if not _kit:
+			return
+		stats.visible = false
+		_plaque = PanelContainer.new()
+		_plaque.add_theme_stylebox_override("panel", sb)
+		_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_plaque)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		_plaque.add_child(row)
+		_lantern = UiKit.sprite("lantern")
+		_lantern.pivot_offset = _lantern.custom_minimum_size / 2.0
+		row.add_child(_lantern)
+		_light = _count()
+		row.add_child(_light)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(4, 0)
+		row.add_child(gap)
+		var scroll := UiKit.sprite("scroll")
+		scroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(scroll)
+		_scrolls = _count()
+		row.add_child(_scrolls)
+
+	func _count() -> Label:
+		var l := Label.new()
+		l.add_theme_font_size_override("font_size", 8)
+		l.add_theme_color_override("font_color", UiKit.PARCHMENT)
+		l.add_theme_color_override("font_outline_color", Color("1a1214"))
+		l.add_theme_constant_override("outline_size", 2)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return l
+
+	func set_counts(light: int, got: int, total: int) -> void:
+		if not _kit:
+			return
+		_light.text = str(light)
+		_scrolls.text = "%d/%d" % [got, total]
+		if _last_light >= 0 and light > _last_light:
+			# the lantern swells as light is gathered
+			_lantern.scale = Vector2(1.35, 1.35)
+			create_tween().tween_property(_lantern, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		_last_light = light
 
 	func _process(_d: float) -> void:
 		var safe := Rect2(ScreenFit.safe_rect())
-		position = Vector2(maxf(34.0, safe.position.x + 12.0), safe.position.y + 26.0)
+		if _kit:
+			position = Vector2(maxf(10.0, safe.position.x + 8.0), safe.position.y + 6.0)
+		else:
+			position = Vector2(maxf(34.0, safe.position.x + 12.0), safe.position.y + 26.0)
 		queue_redraw()
 
 	func _draw() -> void:
 		if player == null:
+			return
+		if _kit:
+			# candles stand on a line under the plaque; a spent one is shorter, its wick smoking
+			var base := _plaque.size.y + 2.0 + _lit.get_height() * 0.5
+			for i in player.max_hope:
+				var t := _lit if i < player.hope else _out
+				var sz := t.get_size() * 0.5
+				draw_texture_rect(t, Rect2(Vector2(4.0 + i * 9.0, base - sz.y), sz), false)
 			return
 		for i in player.max_hope:
 			var lit := i < player.hope

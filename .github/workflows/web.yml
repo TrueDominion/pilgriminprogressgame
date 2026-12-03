@@ -76,7 +76,7 @@ jobs:
       - name: Stage bot playthroughs and hazard tests
         run: |
           set -euo pipefail
-          for level in stage1 stage2 stage3 stage4 stage5 stage6; do
+          for level in stage1 stage2 stage3 stage4 stage5 stage6 proto_a city_c city_art; do
             ~/godot/godot --headless --fixed-fps 60 --path game res://tests/stage_playthrough.tscn -- --level=$level 2>&1 | tee $level.log
             grep -q "RESULT: PASS" $level.log
           done

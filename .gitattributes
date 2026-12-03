@@ -24,3 +24,6 @@ docs/marketing/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
 *.png binary
 *.ogg binary
 *.wav binary
+
+# Gameplay captures for review
+design/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
