@@ -55,7 +55,7 @@ var _in_jump := false
 
 @onready var _shape: CollisionShape2D = $Shape
 var _sprite: AnimatedSprite2D
-var _sprite_sets := {}   # "burdened" / "free" -> SpriteFrames (empty until art exists)
+var _sprite_sets := {}   # "burdened" / "free" / "armour" -> SpriteFrames (empty until art exists)
 var _one_shot := ""
 var surface := "stone"   # set by the level: stone, grass (mud is detected here)
 var _step_timer := 0.0      # a one-shot animation (land, read, interact, hurt) that must finish
@@ -66,6 +66,7 @@ func _ready() -> void:
 	sets = MovementData.load_all()
 	_sprite_sets["free"] = SpriteSheets.load_folder("res://assets/sprites/christian")
 	_sprite_sets["burdened"] = SpriteSheets.load_folder("res://assets/sprites/christian-burden")
+	_sprite_sets["armour"] = SpriteSheets.load_folder("res://assets/sprites/christian-armour")
 	_sprite = AnimatedSprite2D.new()
 	_sprite.centered = true
 	_sprite.animation_finished.connect(func() -> void: _one_shot = "")
@@ -79,7 +80,7 @@ func _apply_set() -> void:
 	rect.size = m.hitbox
 	_shape.shape = rect
 	_shape.position = Vector2(0, -m.hitbox.y / 2.0)
-	var frames: SpriteFrames = _sprite_sets.get("burdened" if burdened else "free")
+	var frames: SpriteFrames = _sprite_sets.get(_look())
 	if _sprite and frames and frames.has_animation("walk"):
 		_sprite.sprite_frames = frames
 		_sprite.visible = true
@@ -109,7 +110,8 @@ func _physics_process(delta: float) -> void:
 	_attack_cd = maxf(_attack_cd - delta, 0.0)
 	blocking = has_shield and not frozen and Input.is_action_pressed("block") and is_on_floor()
 	if _shield:
-		_shield.visible = blocking
+		# the plain shape only stands in until the armour set has its own block poses
+		_shield.visible = blocking and not (_sprite.visible and _sprite.sprite_frames and _sprite.sprite_frames.has_animation("block"))
 		_shield.position = Vector2(9 * facing, -22)
 	if has_sword and not frozen and _attack_cd <= 0.0 and Input.is_action_just_pressed("attack"):
 		_attack_cd = 0.35
@@ -225,7 +227,10 @@ func _update_sprite(on_floor: bool) -> void:
 		return
 	var want: String
 	var speed := 1.0
-	if not on_floor:
+	if blocking and _sprite.sprite_frames.has_animation("block"):
+		var moving := absf(velocity.x) > 5.0 and _sprite.sprite_frames.has_animation("block_walk")
+		want = "block_walk" if moving else "block"
+	elif not on_floor:
 		want = "jump" if velocity.y < 0.0 else "fall"
 	elif absf(velocity.x) > 5.0:
 		want = "wade" if _mud_areas > 0 and _sprite.sprite_frames.has_animation("wade") else "walk"
@@ -293,6 +298,22 @@ func exit_mud() -> void:
 	_mud_areas = maxi(_mud_areas - 1, 0)
 	if _mud_areas == 0:
 		sink_depth = 0.0
+
+
+## Which sprite set to draw: burdened before the Cross, armoured once he has the sword
+## (Palace Beautiful), free between. Movement is the same for free and armoured.
+func _look() -> String:
+	if burdened:
+		return "burdened"
+	var armour: SpriteFrames = _sprite_sets.get("armour")
+	if has_sword and armour and armour.has_animation("walk"):
+		return "armour"
+	return "free"
+
+
+## Re-picks the sprite set (after the armour is given).
+func refresh_look() -> void:
+	_apply_set()
 
 
 func _swing() -> void:

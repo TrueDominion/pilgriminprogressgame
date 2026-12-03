@@ -2,7 +2,7 @@
   "_doc": "Stage 5 greybox, from design/levels/stage5.md. A vertical stage: the junction at ground level (h 0), the climb up to the summit at h 66, then the lions and the Palace Beautiful along the summit. blocks: [x0, x1, top_h, bottom_h]. rests: the arbour (Action to sit; dozing past doze_s loses the Roll). barriers: walls that open once every open_when flag is set. wind: gusts in a box of tiles. swipes: the lions' paws (the middle of the path is outside both). throwers and targets: the armoury tutorials; the thrower stands behind a hatch whose gap lets fruit through at chest height but not Christian, so he must stand and block, and it opens after three blocks and both targets. assumes: flags taken as true the first time the stage starts (a player always arrives with them). bot_path: waypoints for the test bot's climb. backdrop_fixed_y keeps the backdrop on screen at any height. env and music borrow Stage 4 and Stage 1 until Stage 5's own exist.",
   "id": "stage5",
   "title_key": "STAGE5_TITLE",
-  "next": "",
+  "next": "stage6",
   "env": "stage4",
   "music": "stage1",
   "assumes": ["burden_off", "has_roll"],

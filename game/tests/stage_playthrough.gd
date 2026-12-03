@@ -15,6 +15,7 @@ var _doubled := false
 var _wp := 0             # next waypoint on a vertical stage (level "bot_path")
 var _wp_jump := 0        # frames the jump button stays held
 var _wp_frames := 0      # frames spent on the current waypoint
+var _boss_seen := ""
 
 
 func _ready() -> void:
@@ -73,7 +74,8 @@ func _ready() -> void:
 		jump_cooldown -= 1
 		var blocked: bool = p.is_on_floor() and absf(p.velocity.x) < 5.0 and not p.frozen
 		var ahead := _ground_ahead(p)
-		if _wp < path.size():
+		var boss_on: bool = _level.boss != null and is_instance_valid(_level.boss)
+		if _wp < path.size() or boss_on:
 			pass
 		elif jump_cooldown <= 0 and p.is_on_floor() and not p.frozen and (blocked or not ahead):
 			Input.action_press("jump")
@@ -90,7 +92,7 @@ func _ready() -> void:
 				_doubled = false
 			elif jump_cooldown < 8:
 				Input.action_release("jump")
-		stuck = stuck + 1 if absf(p.global_position.x - last_x) < 0.1 and not p.frozen else 0
+		stuck = stuck + 1 if absf(p.global_position.x - last_x) < 0.1 and not p.frozen and not boss_on else 0
 		last_x = p.global_position.x
 		if stuck > 60 * 20:
 			break
@@ -139,7 +141,12 @@ func _follow_path(p: Player, path: Array) -> void:
 
 func _fight(p: Player) -> void:
 	## The armoury: strike a target in reach; raise the shield at fruit coming in.
+	if _level.boss and is_instance_valid(_level.boss):
+		_fight_boss(p)
+		return
 	for t: Dictionary in _level._targets:
+		if t.has("handler"):
+			continue
 		var r: Rect2 = t["rect"]
 		if absf(r.get_center().x - p.global_position.x) < 26.0 and absf(r.get_center().y - p.global_position.y) < 40.0:
 			# stand and strike until it breaks
@@ -155,6 +162,46 @@ func _fight(p: Player) -> void:
 		Input.action_press("block")
 	else:
 		Input.action_release("block")
+
+
+func _fight_boss(p: Player) -> void:
+	## Apollyon: hold the shield up at darts; keep clear of a wind-up; close in and strike
+	## while he recovers after a swipe.
+	var b: Node2D = _level.boss
+	var tag := "%d/%d" % [b.phase, b.hp]
+	if tag != _boss_seen:
+		_boss_seen = tag
+		print("%s bot: Apollyon phase %d, %d hits left, at %.1f s" % [_level_id, b.phase, b.hp, Engine.get_physics_frames() / 60.0])
+	Input.action_release("move_right")
+	Input.action_release("move_left")
+	Input.action_release("block")
+	if b.state == "fleeing":
+		return
+	var dx: float = b.global_position.x - p.global_position.x
+	var incoming := false
+	for a: Node2D in _level.hazards._arrows:
+		if is_instance_valid(a) and a.global_position.distance_to(p.global_position) < 120.0 and not a.get_meta("deflected", false):
+			incoming = true
+	if b.state == "recover":
+		if absf(dx) > 26.0:
+			Input.action_press("move_right" if dx > 0 else "move_left")
+		elif Engine.get_physics_frames() % 12 == 0:
+			Input.action_press("attack")
+		return
+	if b.state in ["approach", "windup", "swipe"] and absf(dx) < 80.0:
+		# step back out of reach (toward the side with more room)
+		var away := "move_left" if dx > 0 else "move_right"
+		if p.global_position.x / 16.0 < float(_level.def["boss"]["x0"]) + 2.0:
+			away = "move_right" if dx > 0 else "move_left"
+		Input.action_press(away)
+		return
+	if incoming:
+		# face him, then hold the shield
+		if (dx > 0) != (p.facing > 0):
+			Input.action_press("move_right" if dx > 0 else "move_left")
+		Input.action_press("block")
+	elif (dx > 0) != (p.facing > 0):
+		Input.action_press("move_right" if dx > 0 else "move_left")
 
 
 func _ground_below(p: Player) -> bool:
