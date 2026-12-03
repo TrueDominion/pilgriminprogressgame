@@ -1,0 +1,24 @@
+# Direction C samples: modern pixel art (2026-12-03)
+
+After watching the direction A test, the owner chose direction C on 2026-12-03: a modernised take on classic pixel art. He asked for a creative, layered path instead of flat floors, and for samples of the title page, the characters and the levels before any building starts.
+
+All images are nano_banana_pro at 2k, 2 credits each (18 in total). The style reference was C1 (`../v2-direction/C1-pixel-city.jpg`, uploaded as media ca1d321e). Full-size PNGs are in `art-src/style-tests/v2-c/` (Git LFS).
+
+| Frame | What | Job | Verdict |
+|---|---|---|---|
+| C3 | Title page, dawn: Christian looks toward the Celestial City, with the walled town below | 3bdd1680 | Strong. The logo and menu would be rebuilt in-engine with the game font. |
+| C4 | Title page, night: leaving the town by the light of the Book toward the wicket-gate light | 13819bf5 | Strong mood. The serif logo is the better of the two. |
+| C5 | Christian: burdened, free, armoured, with small action poses | 57b91d4c | The look is right. The armoured pose faces left and needs redoing facing right. |
+| C6 | Cast: Evangelist, Obstinate, Pliable, Help, Goodwill, Faithful, Apollyon | a5554b15 | Good, with readable silhouettes. Apollyon matches Bunyan's description: scales, wings, bear's feet, lion's mouth, fire and smoke. |
+| C7 | Level, City street: cobbles over earth, a brick drain, a glowing cellar window, a plank over a gap, crates and a cart as platforms | 76314444 | This is the new floor standard: the path in cross-section, with layers. |
+| C8 | Level, Slough of Despond: boardwalk, tussocks, fallen log, sinking plank, the mud cut away to show what's beneath | 69e0260e | Strong. The cut-away view tells the story of the Slough. |
+| C9 | Level, Valley of the Shadow: cliff ledge with roots and bones, rope bridge over the quag, lantern light | 14264538 | Strong. It matches the Stage 6 lamp mechanic. |
+| C10 | Level, Hill Difficulty: switchback ledges, steps, ladder, the arbour, waterfall, the Palace on the summit | e2b16542 | Good layout, but brighter and more generic than the rest. It needs the moodier palette. |
+| C11 | Terrain sheet, four materials | d2e9f800 | Rejected as tiles: the model drew isometric cubes, not side-on pieces. Kept only as a material reference. |
+
+## What building C means (proposal)
+
+- **Pixel scale:** one pixel size for everything. The game stays at a 480x270 view, which matches these frames: Christian is about 1/5 to 1/7 of the screen height.
+- **Ground:** a layered path built from side-on tile pieces. Each piece has a walkable lip (cobbles, grass, planks, stone) with a lit edge, then two or three underground strata, with set pieces like drains, cellar windows, roots, bones and buried pots. Each stage gets a dark blurred foreground layer at the bottom edge.
+- **Platforms:** made from things that belong in the world (steps, crates, carts, balconies, tussocks, logs, rope bridges), never floating bars.
+- **Light:** warm against cool, with lit windows, lantern and Book light, and embers.
