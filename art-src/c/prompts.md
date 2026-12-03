@@ -187,3 +187,22 @@ One continuous hand-painted side-scrolling platformer level section, strictly fl
 ## Prompt B (used)
 
 A single beautifully composed pixel art painting of one stretch of a side-scrolling game level, strictly flat side-on view, in the exact pixel style, palette and warm-lamplight-and-teal-dusk mood of the first reference, with the flowing, terraced, natural ground of the second reference. A crooked 17th-century town lane climbs gently from left to right: uneven cobbles that follow the lie of the land, a short flight of worn steps up to a higher street beside a stone wall, then a small open gutter channel bridged by an old plank. The earth beneath is shown as a natural cutaway that bulges and recedes, with brick footings, roots hanging out of soil, stones and a glowing cellar window set into the slope. A drain pipe pours a thin stream that lands in a puddle and trickles away down the slope. Houses lean and overlap, sitting on their own uneven foundations; moss and grass creep along every edge. Dark foreground grass, ferns and a broken fence frame the bottom of the picture. Everything blends into one artwork: soft light falloff, overlapping shapes, no straight horizontal layers, no repeated tiles, no boxes. Above the rooftops the background is flat solid pure magenta (#ff00ff). No people, no text, no UI. Crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+# The whole City, art first (2026-12-03)
+
+Owner approved the art-first proof and asked for the entire City this way. Six screens, painted left to right. Screen 1 is fresh (references d1f20e22, 76314444). Each later screen is painted onto a canvas (`tools/city_strip.py canvas`) holding the right third of the screen before, uploaded as a reference, then stitched along the lowest-difference path (`tools/city_strip.py stitch`). All nano_banana_pro 2k 21:9, two takes each.
+
+Continuation template (screens 2 to 6), with the screen's content in the middle:
+
+> The first image is one wide side-scrolling game level painting that is only one third finished: the left third is painted, the flat grey area to its right is empty canvas. Keep the left third exactly as it is, and paint the grey area so the scene continues seamlessly to the right in the same pixel size, palette and dusk lighting, with the ground meeting the edge at the same height. In the continued part: <CONTENT>. No straight horizontal bands, no flat strips, no repeated tiles. Dark foreground weeds and fence posts along the bottom. Above the rooftops flat solid pure magenta (#ff00ff). No people, no text, no UI. Crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+| Screen | Content | Used |
+|---|---|---|
+| s1 | Christian's home at the far left with a lit doorway; lane over a hump; stacked crates by a shop with an awning; three worn steps up to a raised side street; a drain spilling into a puddle | bb865d5f |
+| s2 | the small market square: stalls with patched awnings, a hand cart of sacks, a stone well, a signpost, a lamp post; cellar window and drain below | 1030ad34 |
+| s3 | narrow lane of tall leaning houses; a cart and barrel under a long covered walkway reachable from the cart; laundry lines, hanging sign; steps down | 66506dd1 |
+| s4 | (retake, references e2b16542 and d1f20e22 added) the lane climbs a rough curving bank to a terrace with a half-built house in scaffolding, crates under one scaffold plank; slopes down to the foot of the city wall; hollow, cellar window, water landing in a puddle | d3ca6267 |
+| s5 | the great gate: arched gateway with open gate and raised portcullis, torches; outside, a dirt road crosses the moat on a short wooden bridge and rises over a grassy bank | 6fcfa7cd |
+| s6 | open country outside: rutted road over rolling grass, a crumbling boundary wall on a low hill, a stile, a bent tree, fields to distant hills | 1ce2a87a, then repair edit aeeef263 |
+
+Screen 6 repair prompt (reference 1ce2a87a): "Edit this pixel art game level painting. About one third from the left there is a hard vertical seam where two different paintings were joined ... Remove the seam so the picture reads as one continuous landscape ... Keep everything left of the seam's neighbourhood and everything in the right half exactly as they are."

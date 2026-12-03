@@ -738,7 +738,7 @@ func _build_panels() -> void:
 		spr.centered = false
 		spr.scale = Vector2(_art, _art)
 		spr.position = Vector2(float(d["x"]), float(d["y"]))
-		spr.z_index = int(d.get("z", 2))
+		spr.z_index = int(d.get("z", 0))   # built first, so NPCs, signs and motes draw over it
 		_world.add_child(spr)
 
 
