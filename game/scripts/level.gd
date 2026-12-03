@@ -37,6 +37,9 @@ var _dark: CanvasModulate        # the Valley of the Shadow (stage 6): near blac
 var _lamp: PointLight2D          # Christian's lamp, the only light in the dark
 var _fill: ColorRect             # the colour behind the backdrop (sits outside the world's canvas)
 var _wind_t := 0.0
+var _sil := false                # direction A (design/art-bible-v2.md): silhouettes, smooth hi-res rendering
+const INK := Color("07050b")     # the silhouette black
+const RIM := Color(1.0, 0.78, 0.48, 0.35)   # warm light along the top edge of silhouettes
 
 @onready var _camera: Camera2D = $Camera
 @onready var _world: Node2D = $World
@@ -50,6 +53,8 @@ func _ready() -> void:
 	if requested_id != "":
 		level_id = requested_id
 	def = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_DIR + level_id + ".json"))
+	_sil = str(def.get("style", "")) == "silhouette"
+	_set_view(_sil)
 	if SaveSystem.data.is_empty():
 		SaveSystem.select(0)
 	# what a player always brings to this stage (the burden off, the Roll), set the first
@@ -69,6 +74,21 @@ func _ready() -> void:
 		_run_intro()
 	else:
 		_show_card()
+
+
+func _set_view(smooth: bool) -> void:
+	## Pixel stages draw at 480x270 scaled by whole numbers; a silhouette stage draws at the
+	## screen's own resolution with smooth filtering (the world keeps the same units).
+	var root := get_tree().root
+	ScreenFit.smooth = smooth
+	root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	root.snap_2d_transforms_to_pixel = not smooth
+	root.snap_2d_vertices_to_pixel = not smooth
+
+
+func _exit_tree() -> void:
+	if _sil:
+		_set_view(false)   # the title and the pixel stages expect the pixel view
 
 
 # ------------------------------------------------------------------ building
@@ -108,6 +128,8 @@ func _sprite(name: String, bottom_centre: Vector2, parent: Node = _world) -> Spr
 	spr.texture = tex
 	spr.centered = false
 	spr.position = (bottom_centre - Vector2(tex.get_width() / 2.0, tex.get_height())).round()
+	if _sil:
+		spr.self_modulate = INK
 	parent.add_child(spr)
 	return spr
 
@@ -131,6 +153,10 @@ func _solid(x0: float, x1: float, h: float, kind := "") -> void:
 	shape.position = rect.get_center()
 	body.add_child(shape)
 	_world.add_child(body)
+	if _sil and kind != "invisible":
+		var base := _ground_h(x0, x1) if kind in ["crates", "cart", "hedge", "cover"] else -12.0
+		_ink_rect(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, (h - base) * TILE))
+		return
 	match kind:
 		"invisible":
 			return
@@ -173,8 +199,17 @@ func _platform(x0: float, x1: float, h: float, parent: Node = _world, colour := 
 	shape.position = Vector2((x0 + x1) * TILE / 2.0, -h * TILE + 2)
 	body.add_child(shape)
 	parent.add_child(body)
-	_rect_poly(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), colour, body)
+	if _sil and colour == Color("8a5a34"):
+		_ink_rect(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), body)
+	else:
+		_rect_poly(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), colour, body)
 	return body
+
+
+func _ink_rect(r: Rect2, parent: Node = _world) -> void:
+	## A silhouette block: black, with a thin warm rim of light along its top edge.
+	_rect_poly(r, INK, parent)
+	_rect_poly(Rect2(r.position, Vector2(r.size.x, 0.75)), RIM, parent)
 
 
 func _label(text: String, pos: Vector2, colour := Color("c9b48a")) -> Label:
@@ -328,7 +363,7 @@ func _build() -> void:
 	var b: Array = def["bounds"]
 	_camera.limit_left = int(b[0] * TILE)
 	_camera.limit_right = int(b[1] * TILE)
-	_camera.limit_bottom = 6 * TILE
+	_camera.limit_bottom = int(def.get("camera_bottom", 6 * TILE))   # lower: less ground on screen
 
 
 var _town_layers: Array[Parallax2D] = []
@@ -360,6 +395,9 @@ func _layer(name: String, scroll: Vector2, bottom_y: float) -> Parallax2D:
 
 
 func _build_backdrop() -> void:
+	if _sil:
+		_build_backdrop_sil()
+		return
 	# Parallax: sky, distant city, street houses, near walls (back to front). Layers are
 	# mirrored copies, so they repeat without a seam. The town layers fade out past the gate.
 	var sky := CanvasLayer.new()
@@ -392,6 +430,97 @@ func _build_backdrop() -> void:
 	glow.position = Vector2(520, -120)
 	light.add_child(glow)
 	_layer("sky", Vector2(0.05, 0.5), _bd_y(bd, "sky", -40))
+
+
+func _build_backdrop_sil() -> void:
+	## def "layers", back to front: {"name", "scroll": [x, y], "bottom": world y of the
+	## layer's bottom edge, "scale": texture px to world px, "tint": colour (fog: farther is
+	## lighter), "glow": window light strength, "base": height in world px of a solid band behind the
+	## layer's lower part, "front": true to draw over the world}.
+	## Textures: assets/env/<env>_v2/layer_<name>.png (tools/build_v2_layers.py).
+	var sky := CanvasLayer.new()
+	sky.layer = -10
+	add_child(sky)
+	_fill = ColorRect.new()
+	_fill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fill.color = Color(str(def.get("fill", "1d1530")))
+	sky.add_child(_fill)
+	var dir := "res://assets/env/%s_v2/" % def.get("env", level_id)
+	var order := 0
+	for l: Dictionary in def.get("layers", []):
+		var path: String = dir + "layer_%s.png" % l["name"]
+		if not ResourceLoader.exists(path):
+			continue
+		var tex: Texture2D = load(path)
+		var sc := float(l.get("scale", 0.25))
+		var px := Parallax2D.new()
+		px.scroll_scale = Vector2(l["scroll"][0], l["scroll"][1])
+		px.repeat_size = Vector2(tex.get_width() * sc, 0)
+		px.repeat_times = 3
+		if l.get("front", false):
+			px.z_index = 20
+			add_child(px)
+		else:
+			add_child(px)
+			move_child(px, order)
+			order += 1
+		if l.has("base"):
+			# a solid band behind the layer's lower part, so no sky shows between buildings
+			var band := Polygon2D.new()
+			var top := float(l["bottom"]) - float(l["base"])
+			band.polygon = PackedVector2Array([Vector2(0, top), Vector2(px.repeat_size.x, top),
+				Vector2(px.repeat_size.x, top + 400), Vector2(0, top + 400)])
+			band.color = Color(str(l.get("tint", "000000")))
+			px.add_child(band)
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.centered = false
+		spr.scale = Vector2(sc, sc)
+		spr.position = Vector2(0, float(l["bottom"]) - tex.get_height() * sc)
+		if l.has("tint"):
+			spr.modulate = Color(str(l["tint"]))
+		px.add_child(spr)
+		var glow_path: String = dir + "layer_%s_glow.png" % l["name"]
+		if l.get("glow", 0.0) > 0.0 and ResourceLoader.exists(glow_path):
+			var g := Sprite2D.new()
+			g.texture = load(glow_path)
+			g.centered = false
+			g.scale = spr.scale
+			g.position = spr.position
+			g.modulate = Color(1, 1, 1, float(l["glow"]))
+			var mat := CanvasItemMaterial.new()
+			mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			g.material = mat
+			px.add_child(g)
+			var t := create_tween().set_loops()   # candlelight: a slow, uneven breathing
+			t.tween_property(g, "modulate:a", float(l["glow"]) * 0.8, 1.7).set_trans(Tween.TRANS_SINE)
+			t.tween_property(g, "modulate:a", float(l["glow"]), 2.3).set_trans(Tween.TRANS_SINE)
+	if def.has("embers"):
+		_add_embers(def["embers"])
+
+
+func _add_embers(e: Dictionary) -> void:
+	## Drifting embers and ash across the screen, carried by the camera.
+	var p := CPUParticles2D.new()
+	p.amount = int(e.get("amount", 40))
+	p.lifetime = 7.0
+	p.preprocess = 7.0
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = Vector2(300, 170)
+	p.direction = Vector2(0.4, -1)
+	p.spread = 35.0
+	p.gravity = Vector2(6, -4)
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 12.0
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.4
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.7, 0.35, 0.0))
+	ramp.add_point(0.2, Color(1.0, 0.72, 0.38, 0.9))
+	ramp.set_color(ramp.get_point_count() - 1, Color(1.0, 0.5, 0.25, 0.0))
+	p.color_ramp = ramp
+	p.z_index = 15
+	_camera.add_child(p)
 
 
 func _bd_y(bd: Dictionary, name: String, fallback: float) -> float:
@@ -492,6 +621,8 @@ func _add_npc(npc: Dictionary, flags: Dictionary) -> void:
 		spr.flip_h = str(npc.get("faces", "left")) == "right"
 		spr.position = Vector2(-spr.texture.get_width() / 2.0, -spr.texture.get_height())
 		spr.name = "Sprite"
+		if _sil:
+			spr.self_modulate = INK
 		spr.set_meta("faces", str(npc.get("faces", "left")))
 		body.add_child(spr)
 		# gentle idle: a 1 px bob, offset per character so they do not move in step
@@ -994,6 +1125,7 @@ func _spawn_player() -> void:
 	player = PLAYER_SCENE.instantiate()
 	# the burden comes off at the Cross (stage 4) and stays off
 	player.burdened = not SaveSystem.data.get("flags", {}).get("burden_off", false)
+	player.silhouette = _sil
 	_world.add_child(player)
 	var sp: Array = def["spawn"]
 	_checkpoint_pos = _tile_pos(sp[0], sp[1])
@@ -1020,7 +1152,8 @@ func _physics_process(delta: float) -> void:
 	player.frozen = _busy or Dialogue.active or _fading
 	if player.global_position.y > def.get("fall_limit", 10) * TILE and not _fading:
 		_respawn()
-	_camera.global_position = (player.global_position + Vector2(0, -40)).round()
+	var cam := player.global_position + Vector2(0, -40)
+	_camera.global_position = cam if _sil else cam.round()   # smooth view: no whole-pixel steps
 	for r: Array in def.get("camera_regions", []):
 		# separate areas (an optional detour) keep the camera inside their own walls
 		var tx := player.global_position.x / TILE

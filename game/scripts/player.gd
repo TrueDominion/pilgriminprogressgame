@@ -59,7 +59,9 @@ var _sprite_sets := {}   # "burdened" / "free" / "armour" -> SpriteFrames (empty
 var _one_shot := ""
 var surface := "stone"   # set by the level: stone, grass (mud is detected here)
 var _step_timer := 0.0      # a one-shot animation (land, read, interact, hurt) that must finish
-var _bubble_timer := 0.0    # mud bubbles while sinking, rising in pitch with depth
+var _bubble_timer := 0.0
+var silhouette := false     # direction A stage: the hi-res silhouette set, drawn at 0.25 scale
+var _book_glow: Sprite2D    # the Book: the one warm accent on the silhouette    # mud bubbles while sinking, rising in pitch with depth
 
 
 func _ready() -> void:
@@ -67,6 +69,7 @@ func _ready() -> void:
 	_sprite_sets["free"] = SpriteSheets.load_folder("res://assets/sprites/christian")
 	_sprite_sets["burdened"] = SpriteSheets.load_folder("res://assets/sprites/christian-burden")
 	_sprite_sets["armour"] = SpriteSheets.load_folder("res://assets/sprites/christian-armour")
+	_sprite_sets["silhouette"] = SpriteSheets.load_folder("res://assets/sprites/christian-sil")
 	_sprite = AnimatedSprite2D.new()
 	_sprite.centered = true
 	_sprite.animation_finished.connect(func() -> void: _one_shot = "")
@@ -84,6 +87,9 @@ func _apply_set() -> void:
 	if _sprite and frames and frames.has_animation("walk"):
 		_sprite.sprite_frames = frames
 		_sprite.visible = true
+		var hi := _look() == "silhouette"
+		_sprite.scale = Vector2(0.25, 0.25) if hi else Vector2.ONE
+		_set_book_glow(hi)
 	elif _sprite:
 		_sprite.visible = false
 	queue_redraw()
@@ -222,6 +228,8 @@ func _update_sprite(on_floor: bool) -> void:
 		return
 	# Cells are anchored bottom-centre on the feet; every cell is 56 px tall.
 	_sprite.flip_h = facing < 0
+	if _book_glow:
+		_book_glow.position = Vector2(9.0 * facing, -30.0 + sink_depth)   # at the open Book
 	_sprite.position = Vector2(0, -28 + sink_depth)
 	if _one_shot != "":
 		return
@@ -303,12 +311,46 @@ func exit_mud() -> void:
 ## Which sprite set to draw: burdened before the Cross, armoured once he has the sword
 ## (Palace Beautiful), free between. Movement is the same for free and armoured.
 func _look() -> String:
+	var sil: SpriteFrames = _sprite_sets.get("silhouette")
+	if silhouette and burdened and sil and sil.has_animation("walk"):
+		return "silhouette"
 	if burdened:
 		return "burdened"
 	var armour: SpriteFrames = _sprite_sets.get("armour")
 	if has_sword and armour and armour.has_animation("walk"):
 		return "armour"
 	return "free"
+
+
+func _set_book_glow(on: bool) -> void:
+	## A soft warm light at the open Book: the accent that keeps the silhouette readable.
+	if not on:
+		if _book_glow:
+			_book_glow.visible = false
+		return
+	if _book_glow == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1.0, 0.85, 0.55, 0.9))
+		g.set_color(g.get_point_count() - 1, Color(1.0, 0.6, 0.3, 0.0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_book_glow = Sprite2D.new()
+		_book_glow.texture = t
+		_book_glow.scale = Vector2(0.28, 0.28)
+		var mat := CanvasItemMaterial.new()
+		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_book_glow.material = mat
+		_book_glow.z_index = 1
+		add_child(_book_glow)
+		var tw := create_tween().set_loops()
+		tw.tween_property(_book_glow, "modulate:a", 0.75, 1.3).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(_book_glow, "modulate:a", 1.0, 1.6).set_trans(Tween.TRANS_SINE)
+	_book_glow.visible = true
 
 
 ## Re-picks the sprite set (after the armour is given).

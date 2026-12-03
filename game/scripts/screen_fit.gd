@@ -13,6 +13,12 @@ var min_view := Vector2i(480, 270)
 var max_view := Vector2i(720, 416)
 var scale_factor: int = 1
 var view_size := Vector2i(480, 270)
+## Direction A (silhouette) stages draw smooth hi-res art: the same world view, scaled by
+## any factor to fill the screen, instead of whole-number pixel scaling. Set by the level.
+var smooth := false:
+	set(v):
+		smooth = v
+		_fit()
 
 
 func _ready() -> void:
@@ -41,9 +47,12 @@ func _fit() -> void:
 	view_size = Vector2i(
 		clampi(size.x / scale_factor, min_view.x, max_view.x),
 		clampi(size.y / scale_factor, min_view.y, max_view.y))
-	win.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	if smooth:
+		# the minimum view's height fills the screen; wider screens see more, up to the cap
+		view_size = Vector2i(clampi(int(size.x * float(min_view.y) / size.y), min_view.x, max_view.x), min_view.y)
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
 	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_INTEGER
+	win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL if smooth else Window.CONTENT_SCALE_STRETCH_INTEGER
 	win.content_scale_size = view_size
 
 
@@ -56,10 +65,11 @@ func safe_rect() -> Rect2i:
 	if safe.size == Vector2i.ZERO or screen == Vector2i.ZERO:
 		return Rect2i(Vector2i.ZERO, view_size)
 	# Offset of the rendered view inside the window (letterbox, if any).
-	var drawn := view_size * scale_factor
-	var origin := (win.size - drawn) / 2
-	var pos := (safe.position - origin) / scale_factor
-	var end := (safe.end - origin) / scale_factor
+	var k := float(win.size.y) / view_size.y if smooth else float(scale_factor)
+	var drawn := Vector2(view_size) * k
+	var origin := (Vector2(win.size) - drawn) / 2.0
+	var pos := Vector2i(((Vector2(safe.position) - origin) / k).ceil())
+	var end := Vector2i(((Vector2(safe.end) - origin) / k).floor())
 	pos = pos.clamp(Vector2i.ZERO, view_size)
 	end = end.clamp(Vector2i.ZERO, view_size)
 	return Rect2i(pos, end - pos)

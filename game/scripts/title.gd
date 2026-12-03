@@ -104,8 +104,16 @@ func _start(slot: int) -> void:
 		# The last stage built so far is finished: replay it from its start.
 		SaveSystem.data["checkpoint"] = ""
 		SaveSystem.data["flags"].erase(stage + "_complete")
-	Level.requested_id = stage
+	Level.requested_id = _test_level() if _test_level() != "" else stage
 	get_tree().change_scene_to_file(STAGE_SCENE)
+
+
+func _test_level() -> String:
+	## A web build opened as index.html?level=proto_a starts that level instead (style tests).
+	if not OS.has_feature("web"):
+		return ""
+	var id := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('level') || ''", true))
+	return id if id.is_valid_identifier() and FileAccess.file_exists("res://data/levels/%s.json" % id) else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
