@@ -42,6 +42,6 @@ The owner chose option 2: art at twice the world's pixel density, drawn at half 
 - City test screen: `game/data/levels/city_c.json` (`style: layered`). Open the web build with `?level=city_c`. The street is drawn in cross-section: cobbles over earth, brick and roots, with crumbling ends at drops, a step-up, a plank bridge, a balcony ledge, crates and a cart to climb, house fronts behind the path and a dark foreground.
 - Christian: `game/assets/sprites/christian-c/` (idle, walk, jump, fall, land), 96 art px tall.
 - Palette: `design/palette-c.gpl` (64 colours, built from the sources by `tools/build_city_c.py`).
-- Captures: `build/title.jpg`, `build/city-start.jpg`, `build/city-upper-street.jpg`, `build/city_c_play.mp4`.
+- Captures: `screens/title.jpg`, `screens/city-start.jpg`, `screens/city-upper-street.jpg`, `screens/city_c_play.mp4`.
 
 Known issues: the video-made animations wobble slightly frame to frame (pipeline limit). The far skyline is one short strip that repeats. Only the burdened set exists at this density; free and armoured are still to make.
