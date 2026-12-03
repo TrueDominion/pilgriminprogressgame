@@ -186,6 +186,10 @@ func _rock_falls(x: float, ground_y: float, shadow: Polygon2D) -> void:
 
 # ------------------------------------------------------------------ arrows
 
+func spawn_projectile(from: Vector2, dir: Vector2, speed: float, kind: String, source: String) -> void:
+	_spawn_projectile(from, dir, speed, kind, source)
+
+
 func _spawn_projectile(from: Vector2, dir: Vector2, speed: float, kind: String, source: String) -> void:
 	var node := Node2D.new()
 	var shape := Polygon2D.new()
@@ -195,6 +199,15 @@ func _spawn_projectile(from: Vector2, dir: Vector2, speed: float, kind: String, 
 			pts.append(Vector2(cos(TAU * k / 8.0), sin(TAU * k / 8.0)) * 3.0)
 		shape.polygon = pts
 		shape.color = Color("c4513a")
+	elif kind == "dart":
+		# a fiery dart (Ephesians 6:16): a flame-coloured shaft with a bright head
+		shape.polygon = PackedVector2Array([Vector2(-8, -1), Vector2(5, -1), Vector2(9, 0), Vector2(5, 1), Vector2(-8, 1)])
+		shape.color = Color("e3765a")
+		node.rotation = dir.angle()   # the node turns, so a deflect can turn it back
+		var head := Polygon2D.new()
+		head.polygon = PackedVector2Array([Vector2(4, -2), Vector2(10, 0), Vector2(4, 2)])
+		head.color = Color("f9d77e")
+		shape.add_child(head)
 	node.add_child(shape)
 	node.position = from
 	node.set_meta("dir", dir)
@@ -234,6 +247,9 @@ func _move_arrows(delta: float) -> void:
 		var hit := space.intersect_ray(q)
 		if hit.is_empty():
 			arrow.position = to
+			if arrow.get_meta("deflected", false) and level.projectile_hits_target(arrow.global_position):
+				_arrows.erase(arrow)
+				arrow.queue_free()
 			continue
 		if hit["collider"] is Player and (hit["collider"] as Player).blocks_from(dir) and not arrow.get_meta("deflected", false):
 			# the shield: back the way it came
