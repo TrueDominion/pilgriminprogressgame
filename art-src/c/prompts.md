@@ -159,3 +159,15 @@ One isolated foreground layer for a 2D side-scrolling game, strictly flat side v
 - references: 76314444
 
 One isolated foreground layer for a 2D side-scrolling game, strictly flat side view, in exactly the pixel art style and palette of the reference: along the bottom edge, close to the camera and darker than the scene, a run of old split-rail wooden fence with leaning posts, clumps of tall grass and weeds, a fern, a couple of rocks and a broken plank, with visible texture and muted colour (dark browns, olive greens) and a faint warm rim light on top edges. Varied heights with open gaps. Everything above is flat solid pure magenta (#ff00ff). Seamless left and right edges. No buildings, no people, no text. Small crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+# Painted panel proof (2026-12-03)
+
+Guide: a clean capture of the City at x 14 (`?guide=2`: no HUD, no Christian, magenta sky), uploaded as 8fe5594e. Style: C7 (76314444). nano_banana_pro 2k 21:9.
+
+## panels/proof_a.png (f62d4f04, chosen)
+
+Repaint the first image as ONE cohesive, hand-crafted pixel art painting in exactly the style, palette and lighting of the second image. Keep the layout of the first image exactly: the same four houses in the same places and sizes, the cobbled street surface at exactly the same height across the whole width, the narrow gap in the street with the wooden plank bridge in the same place, the lamps, barrel, crate and cart in the same places, the same image framing. Below the street, paint one continuous, flowing underground cross-section like the second image: earth, old brick foundations and roots that blend organically into each other, the lit cellar window and the drain with water in the same places, rocks and a lower dirt floor, with a broken wooden fence, weeds and ferns in the dark foreground along the bottom edge. No horizontal bands, no repeated strips, no visible seams: every layer melts naturally into the next with soft light falling off into shadow. The gap goes down as a dark, uneven hole. Everything above the rooftops stays flat solid pure magenta (#ff00ff). No people, no characters, no text, no UI. Crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+## panels/proof_b.png (cbf5b786)
+
+Use the first image as a strict layout guide and turn it into one unified, beautifully lit pixel art scene with the craft and atmosphere of the second image. Preserve positions exactly: houses, street surface height, the plank bridge over the gap, props. Unify everything into a single painting with consistent light: warm window and lamp glow spilling onto the cobbles and into the earth below, cool teal shadow toward the bottom. Under the street, one organic cross-section with no straight layer lines: foundations, roots, stones and a cosy lit cellar flowing into each other, a dark hole beneath the plank bridge, and a dark foreground of fence posts, ferns and grass along the bottom edge. Above the rooftops: flat solid pure magenta (#ff00ff) only. No characters, no text, no UI. High detail, small crisp pixels at one consistent size, no anti-aliasing.

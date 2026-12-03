@@ -73,12 +73,31 @@ func _ready() -> void:
 	_build()
 	_spawn_player()
 	_update_hud()
+	_guide_mode.call_deferred()
 	_playtime_start = Time.get_ticks_msec() / 1000.0
 	Audio.music(str(def.get("music", level_id)))
 	if def.has("intro") and str(SaveSystem.data.get("checkpoint", "")) == "" and not SaveSystem.data.get("flags", {}).get(level_id + "_intro", false):
 		_run_intro()
 	else:
 		_show_card()
+
+
+func _guide_mode() -> void:
+	## Art tooling (web only): ?guide=1 hides the HUD, touch controls and Christian so the
+	## screen can be captured as a layout guide for painted panels; ?guide=2 also hides the
+	## distant layers and paints the sky magenta (the near plane alone, ready to key).
+	if not OS.has_feature("web"):
+		return
+	var g := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('guide') || ''", true))
+	if g == "":
+		return
+	$HUD.visible = false
+	player.visible = false
+	for c in get_children() + _camera.get_children():
+		if c is CPUParticles2D or (g == "2" and c is Parallax2D and c.z_index < 20):
+			c.visible = false
+	if g == "2" and _fill:
+		_fill.color = Color("ff00ff")
 
 
 func _set_view(smooth: bool) -> void:
@@ -411,6 +430,7 @@ func _build_backdrop() -> void:
 		_build_backdrop_sil()
 		if _layered:
 			_build_sprites()
+			_build_panels()
 		return
 	# Parallax: sky, distant city, street houses, near walls (back to front). Layers are
 	# mirrored copies, so they repeat without a seam. The town layers fade out past the gate.
@@ -700,6 +720,24 @@ func _layered_platform(p: Array, body: Node) -> void:
 		_strip("plank", float(p[0]) * TILE, float(p[1]) * TILE, top - 1.0, body)
 	elif look != "none":
 		_art_sprite(look, Vector2((float(p[0]) + float(p[1])) * TILE / 2.0, top - 1.0), body, false, Vector2(0.5, 0.0))
+
+
+func _build_panels() -> void:
+	## def "panels": [{"tex", "x", "y"}]: painted near-plane panels (houses, street and the
+	## ground under it as one piece of art), top-left at world px x, y. Painted from a capture
+	## of the level's own layout, so the street in the art sits on the street's collision.
+	## They draw over the tiled street art; Christian and the props he touches draw over them.
+	for d: Dictionary in def.get("panels", []):
+		var tex := _env_tex(str(d["tex"]))
+		if tex == null:
+			continue
+		var spr := Sprite2D.new()
+		spr.texture = tex
+		spr.centered = false
+		spr.scale = Vector2(_art, _art)
+		spr.position = Vector2(float(d["x"]), float(d["y"]))
+		spr.z_index = int(d.get("z", 2))
+		_world.add_child(spr)
 
 
 func _build_sprites() -> void:
@@ -1329,6 +1367,8 @@ func _spawn_player() -> void:
 	# the burden comes off at the Cross (stage 4) and stays off
 	player.burdened = not SaveSystem.data.get("flags", {}).get("burden_off", false)
 	player.silhouette = _sil
+	if def.has("panels"):
+		player.z_index = 5   # in front of the painted panels
 	if def.has("player_set"):
 		player.use_set(str(def["player_set"]), float(def.get("art_scale", 0.5)))
 	_world.add_child(player)
