@@ -1415,6 +1415,8 @@ func _spawn_player() -> void:
 	_sync_armour()
 	_lamps = HopeLamps.new()
 	_lamps.player = player
+	_lamps.stats = _hud_stats
+	_lamps.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	$HUD.add_child(_lamps)
 	_camera.global_position = player.global_position + Vector2(0, -40)
 	_camera.reset_smoothing()
@@ -1717,19 +1719,93 @@ func _update_hud() -> void:
 		if s["id"] in SaveSystem.data.get("scrolls", []):
 			got += 1
 	_hud_stats.text = "%s %d   %s %d/%d" % [tr("HUD_LIGHT"), light_count, tr("HUD_SCROLLS"), got, total_scrolls]
+	if _lamps:
+		_lamps.set_counts(light_count, got, total_scrolls)
 
 
-## Hope as small lamps under the stats, top left of the safe area (gdd.md 5).
+## The HUD (gdd.md 5), top left of the safe area: an oak plaque with the lantern (light
+## gathered) and the sealed scroll (scrolls found), and Hope as a row of candles under it.
+## Art from assets/ui/kit_c (UiKit). Without the kit the old text label and lamps show.
 class HopeLamps extends Control:
 	var player: Player
+	var stats: Label             # the scene's text label, used when the kit is missing
+	var _kit := false
+	var _light: Label
+	var _scrolls: Label
+	var _lantern: TextureRect
+	var _plaque: PanelContainer
+	var _lit: Texture2D
+	var _out: Texture2D
+	var _last_light := -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := UiKit.nine("plaque", Vector4(6, 6, 6, 6), Vector4(6, 3, 8, 3))
+		_lit = UiKit.tex("candle_lit")
+		_out = UiKit.tex("candle_out")
+		_kit = sb != null and _lit != null and _out != null
+		if not _kit:
+			return
+		stats.visible = false
+		_plaque = PanelContainer.new()
+		_plaque.add_theme_stylebox_override("panel", sb)
+		_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_plaque)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		_plaque.add_child(row)
+		_lantern = UiKit.sprite("lantern")
+		_lantern.pivot_offset = _lantern.custom_minimum_size / 2.0
+		row.add_child(_lantern)
+		_light = _count()
+		row.add_child(_light)
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(4, 0)
+		row.add_child(gap)
+		var scroll := UiKit.sprite("scroll")
+		scroll.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(scroll)
+		_scrolls = _count()
+		row.add_child(_scrolls)
+
+	func _count() -> Label:
+		var l := Label.new()
+		l.add_theme_font_size_override("font_size", 8)
+		l.add_theme_color_override("font_color", UiKit.PARCHMENT)
+		l.add_theme_color_override("font_outline_color", Color("1a1214"))
+		l.add_theme_constant_override("outline_size", 2)
+		l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		return l
+
+	func set_counts(light: int, got: int, total: int) -> void:
+		if not _kit:
+			return
+		_light.text = str(light)
+		_scrolls.text = "%d/%d" % [got, total]
+		if _last_light >= 0 and light > _last_light:
+			# the lantern swells as light is gathered
+			_lantern.scale = Vector2(1.35, 1.35)
+			create_tween().tween_property(_lantern, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+		_last_light = light
 
 	func _process(_d: float) -> void:
 		var safe := Rect2(ScreenFit.safe_rect())
-		position = Vector2(maxf(34.0, safe.position.x + 12.0), safe.position.y + 26.0)
+		if _kit:
+			position = Vector2(maxf(10.0, safe.position.x + 8.0), safe.position.y + 6.0)
+		else:
+			position = Vector2(maxf(34.0, safe.position.x + 12.0), safe.position.y + 26.0)
 		queue_redraw()
 
 	func _draw() -> void:
 		if player == null:
+			return
+		if _kit:
+			# candles stand on a line under the plaque; a spent one is shorter, its wick smoking
+			var base := _plaque.size.y + 2.0 + _lit.get_height() * 0.5
+			for i in player.max_hope:
+				var t := _lit if i < player.hope else _out
+				var sz := t.get_size() * 0.5
+				draw_texture_rect(t, Rect2(Vector2(4.0 + i * 9.0, base - sz.y), sz), false)
 			return
 		for i in player.max_hope:
 			var lit := i < player.hope

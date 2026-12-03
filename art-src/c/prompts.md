@@ -206,3 +206,11 @@ Continuation template (screens 2 to 6), with the screen's content in the middle:
 | s6 | open country outside: rutted road over rolling grass, a crumbling boundary wall on a low hill, a stile, a bent tree, fields to distant hills | 1ce2a87a, then repair edit aeeef263 |
 
 Screen 6 repair prompt (reference 1ce2a87a): "Edit this pixel art game level painting. About one third from the left there is a hard vertical seam where two different paintings were joined ... Remove the seam so the picture reads as one continuous landscape ... Keep everything left of the seam's neighbourhood and everything in the right half exactly as they are."
+
+## Title, HUD and touch kit (2026-12-03)
+
+nano_banana_pro 2k, 6 images, 12 credits. Cut, keyed and palette-locked by `tools/build_ui_c.py`.
+
+- **Title key art** (21:9; refs C5 Christian sheet ee76740e, base 13819bf5, City screen 6fcfa7cd): Christian large in the right third on the road outside the City gate, reading the red Book, looking toward the wicket-gate light far off on the left; upper sky clear for the logo. Take b used (hood up, matches the in-game Christian).
+- **HUD kit** (3:2, ref C7, magenta ground): oak menu plate, lit gold plate, parchment panel, wooden plaque, lantern icon, sealed scroll icon, lit candle, spent candle, pause medallion.
+- **Touch kit** (3:2, ref C7, magenta ground): large brass-and-oak button and its lit pressed state, small button and pressed, joystick ring with compass marks, brass knob, glyphs for jump (winged arrow), act (hand), attack (sword), block (shield).

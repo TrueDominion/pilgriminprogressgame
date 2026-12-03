@@ -49,7 +49,8 @@ func _build_ui() -> void:
 	sb.content_margin_right = 8
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4
-	_panel.add_theme_stylebox_override("panel", sb)
+	# the torn parchment from the UI kit, when it is there
+	_panel.add_theme_stylebox_override("panel", UiKit.parchment() if UiKit.parchment() else sb)
 	add_child(_panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
@@ -157,6 +158,7 @@ func choose(prompt_key: String, option_keys: Array) -> int:
 		b.text = tr(option_keys[i])
 		b.add_theme_font_size_override("font_size", 8)
 		b.custom_minimum_size = Vector2(0, 24)
+		UiKit.style_button(b)
 		b.focus_mode = Control.FOCUS_ALL
 		b.pressed.connect(func() -> void:
 			Audio.sfx("menu_select")
