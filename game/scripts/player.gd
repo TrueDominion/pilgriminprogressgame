@@ -61,6 +61,8 @@ var surface := "stone"   # set by the level: stone, grass (mud is detected here)
 var _step_timer := 0.0      # a one-shot animation (land, read, interact, hurt) that must finish
 var _bubble_timer := 0.0
 var silhouette := false     # direction A stage: the hi-res silhouette set, drawn at 0.25 scale
+var _set_override := ""     # a level's own sprite set (direction C: art at 2x density)
+var _set_scale := 1.0
 var _book_glow: Sprite2D    # the Book: the one warm accent on the silhouette    # mud bubbles while sinking, rising in pitch with depth
 
 
@@ -88,7 +90,7 @@ func _apply_set() -> void:
 		_sprite.sprite_frames = frames
 		_sprite.visible = true
 		var hi := _look() == "silhouette"
-		_sprite.scale = Vector2(0.25, 0.25) if hi else Vector2.ONE
+		_sprite.scale = Vector2(0.25, 0.25) if hi else (Vector2(_set_scale, _set_scale) if _look() == _set_override else Vector2.ONE)
 		_set_book_glow(hi)
 	elif _sprite:
 		_sprite.visible = false
@@ -310,7 +312,21 @@ func exit_mud() -> void:
 
 ## Which sprite set to draw: burdened before the Cross, armoured once he has the sword
 ## (Palace Beautiful), free between. Movement is the same for free and armoured.
+func use_set(folder: String, scale: float) -> void:
+	## A level can give Christian another sprite set, e.g. direction C's (drawn at half scale).
+	var frames: SpriteFrames = SpriteSheets.load_folder("res://assets/sprites/" + folder)
+	if frames == null or not frames.has_animation("walk"):
+		return
+	_sprite_sets[folder] = frames
+	_set_override = folder
+	_set_scale = scale
+	if not sets.is_empty():   # before _ready, _ready applies it
+		_apply_set()
+
+
 func _look() -> String:
+	if _set_override != "" and burdened:
+		return _set_override
 	var sil: SpriteFrames = _sprite_sets.get("silhouette")
 	if silhouette and burdened and sil and sil.has_animation("walk"):
 		return "silhouette"

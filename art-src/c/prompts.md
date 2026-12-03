@@ -1,0 +1,122 @@
+# Direction C sources: prompts (2026-12-03)
+
+Generated for the option 2 (2x art density) title screen and City test screen. Built into the game by `tools/build_city_c.py` (environment, title) and `tools/frames_to_sheet.py` with `PIP_PALETTE=design/palette-c.gpl` (Christian). Job ids are in `design/assets.csv`.
+
+## title/keyart.png
+
+- model: nano_banana_pro, 2k 21:9
+- references: 3bdd1680 (image_references)
+
+The same scene, art style and lighting as the reference image, recomposed as a wide 21:9 panorama, with absolutely NO text, no title, no logo, no menu, no letters anywhere. Dawn: golden light rays break through clouds; on the left a golden shining city on a far hill with a winding path; in the middle distance a dark smoky walled town in the valley; on the right third, a young bearded pilgrim in a russet hood with an enormous rope-bound bundle on his back stands on a worn stone path at the edge of a grassy hilltop, seen from behind and slightly to the side, looking toward the golden city. Lots of open sky in the upper half. Modern high-detail pixel art, crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+## title/logo.png
+
+- model: nano_banana_pro, 2k 3:2
+- references: 13819bf5 (image_references)
+
+A game logo only: the words PILGRIM (large, first line) and IN PROGRESS (second line, smaller) in the same hand-crafted pixel-art serif lettering as the logo in the reference image, parchment cream fill with warm gold highlights, a 2-pixel dark brown outline and a small dark drop shadow, crisp hard-edged pixels, no anti-aliasing. Centred on a flat solid pure magenta (#ff00ff) background. Nothing else: no subtitle, no scene, no characters, no other text.
+
+## city/sky.png
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444 (image_references)
+
+Sky only, for the farthest parallax layer of a 2D side-scrolling game, in the same pixel art style and palette as the reference: a dusk sky, deep teal and blue-grey above, layered clouds catching an ember-orange glow near the bottom from a distant fire, a few early stars, thin drifting smoke. No buildings, no hills, no land, no people, no text. Crisp hard-edged pixels at one consistent pixel size, no anti-aliasing. The left and right edges match so it repeats.
+
+## city/far.png
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444 (image_references)
+
+One isolated far background layer for a 2D side-scrolling game, strictly flat side view, in the same pixel art style and palette as the reference: a distant hill town skyline along the bottom half of the image: a castle keep, church spires, crooked rooftops and chimneys on a hillside, a few tiny lit windows, rising smoke, all in muted foggy blue-violet tones with low contrast. Everything above the skyline is flat solid pure magenta (#ff00ff). The bottom edge is a flat cut. No sky, no people, no text. Crisp pixels at one consistent pixel size, no anti-aliasing. Left and right edges match so it repeats.
+
+## city/mid.png
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444 (image_references)
+
+One isolated middle background layer for a 2D side-scrolling game, strictly flat side view with no perspective, in the same pixel art style and palette as the reference: a continuous row of crooked leaning timber-framed 17th-century houses seen from the front, varied heights and gables, overhanging upper floors, warm lit windows, chimneys, slightly misty teal and violet tones a little darker than the far layer. Everything above the roofs is flat solid pure magenta (#ff00ff). The bottom edge is a flat cut. No street, no ground, no people, no text. Crisp pixels at one consistent pixel size, no anti-aliasing. Left and right edges match so it repeats.
+
+## city/near.png (unused)
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444 (image_references)
+
+One isolated near background layer for a 2D side-scrolling game, strictly flat side view with no perspective, in the same pixel art style, colours and detail as the houses in the reference: the street-front facades of a row of timber-framed 17th-century houses directly behind the street, full detail and warm colour: wooden doors with stone doorsteps, glowing windows, hanging shop signs on iron brackets, a wall lantern, a small balcony, stone ground-floor courses. Everything above the roofs is flat solid pure magenta (#ff00ff). The bottom edge is a straight flat line at the base of the walls. No street surface, no people, no text. Crisp pixels at one consistent pixel size, no anti-aliasing. Left and right edges match so it repeats.
+
+## city/ground.png
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444 (image_references)
+
+A long horizontal side-on cross-section strip of a town street for a 2D platformer, in the same pixel art style and palette as the ground in the reference, strictly flat side view with no perspective: across the top, a band of worn uneven grey cobblestones with a lighter lit top lip and a little moss in the cracks; below it, packed brown earth with small stones, courses of old red brick foundations, and a few thin tree roots, filling the image down to the bottom edge, getting darker lower down. Flat solid pure magenta (#ff00ff) above the cobbles. No objects, no buildings, no people, no text. Crisp pixels at one consistent pixel size, no anti-aliasing. Seamless: the left and right edges match so it repeats.
+
+## city/details.png
+
+- model: nano_banana_pro, 2k 3:2
+- references: 76314444 (image_references)
+
+Sprite sheet of separate ground details for a 2D side-scrolling platformer, strictly flat side view, in the same pixel art style and palette as the reference, each item well separated on a flat solid pure magenta (#ff00ff) background: an iron drain grate set in red brick with dripping water; an arched cellar window in red brick glowing warm orange from inside; the crumbling left end of a cobbled street cross-section (cobbles on top, earth and brick below, roots hanging off the broken edge); the matching crumbling right end; a long wooden plank used as a bridge; a clump of hanging roots; a half-buried clay pot and stones; a small reflective puddle. No text, no people. Crisp pixels at one consistent pixel size, no anti-aliasing.
+
+## city/props.png
+
+- model: nano_banana_pro, 2k 3:2
+- references: 76314444 (image_references)
+
+Sprite sheet of separate props for a 2D side-scrolling platformer set in a 17th-century English town, strictly flat side view, in the same pixel art style and palette as the reference, each item well separated on a flat solid pure magenta (#ff00ff) background: a single wooden crate; a stack of two crates; a wooden market cart with a cloth awning and two spoked wheels; stone doorstep stairs of three steps; a timber balcony ledge with railings; a wooden barrel; an iron street lamp post with a glowing lantern; a wooden signpost with an arrow board. No text on the signs, no people. Crisp pixels at one consistent pixel size, no anti-aliasing.
+
+## city/front.png
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444 (image_references)
+
+One isolated foreground layer for a 2D side-scrolling game, strictly flat side view, in the same pixel art style as the reference: along the bottom third of the image, very dark near-black brown and blue silhouettes of broken wooden fence posts, tall weeds and grass, a fallen cart wheel and a few stones, with only faint warm rim light on their tops. Everything above them is flat solid pure magenta (#ff00ff). No people, no text. Crisp pixels at one consistent pixel size, no anti-aliasing. Left and right edges match so it repeats.
+
+## christian/base.png
+
+- model: nano_banana_pro, 2k 1:1
+- references: 57b91d4c (image_references)
+
+One character sprite, exactly the BURDENED Christian from the reference sheet: a young bearded 17th-century English pilgrim in a russet hood and tunic, grey sleeves, patched green-brown trousers and boots, reading a small red book held in front of him, bent under an enormous grey-brown rope-bound bundle on his back. Full body, strict side view facing right, standing in a neutral walking-ready pose, feet flat on the ground. Same modern pixel art style, crisp hard-edged pixels at one consistent pixel size, 1-pixel dark outline, no anti-aliasing. Centred with space around him on a flat solid pure magenta (#ff00ff) background. No shadow, no ground, no text.
+
+## christian/idle.mp4
+
+- model: seedance_2_5, 480p 1:1 4 s
+- references: ee76740e (start_image), ee76740e (end_image)
+
+The pilgrim stands still, weighed down by the huge bundle on his back, reading the small red book; he breathes slowly so his shoulders and the bundle rise and fall a little, turns a page once, then returns to exactly the start pose. Keep the exact same crisp pixel art style, the same character, colours and pixel size as the start frame. His whole body stays fully visible from the top of the bundle to his feet, the same size and position in the frame. Camera locked, no zoom, no pan, plain static flat magenta background. He keeps facing right. No other characters, no ground, no shadow, no text.
+
+## christian/walk.mp4
+
+- model: seedance_2_5, 480p 1:1 4 s
+- references: ee76740e (start_image), ee76740e (end_image)
+
+The pilgrim walks in place with a slow, heavy, weary walking cycle like on a treadmill, bent under the huge bundle on his back, still reading the small red book, a steady repeating stride, the bundle bobbing with each step. Keep the exact same crisp pixel art style, the same character, colours and pixel size as the start frame. His whole body stays fully visible from the top of the bundle to his feet, the same size and position in the frame, with magenta space below his feet. He does not travel across the frame. Camera locked, no zoom, no pan, plain static flat magenta background. He keeps facing right. No other characters, no ground, no shadow, no text.
+
+## christian/jump.mp4
+
+- model: seedance_2_5, 480p 1:1 4 s
+- references: ee76740e (start_image)
+
+The pilgrim crouches under the weight of his huge bundle, makes one short heavy jump straight up inside the frame, and lands back in the same place with bent knees, then straightens. Keep the exact same crisp pixel art style, the same character, colours and pixel size as the start frame. His whole body stays fully visible at all times, the same size in the frame. Camera locked, no zoom, no pan, plain static flat magenta background. He keeps facing right. No other characters, no ground, no shadow, no text.
+
+## city/house1.png
+
+- model: nano_banana_pro, 2k 9:16
+- references: 6f1c5a55 (image_references)
+
+One single tall timber-framed 17th-century English town house seen exactly from the front, strictly flat side-on elevation with no perspective, filling the image from the base of its wall at the very bottom edge to the tip of its gable near the top: a wooden front door with a stone doorstep at the bottom centre, a glowing lower window, an overhanging upper floor with two glowing windows, dark oak beams over cream plaster, a steep tiled roof and a chimney. Same pixel art style and colours as the reference, high detail with small crisp pixels, no anti-aliasing. Everything around the house is flat solid pure magenta (#ff00ff). No people, no text.
+
+## city/house2.png
+
+- model: nano_banana_pro, 2k 9:16
+- references: 6f1c5a55 (image_references)
+
+One single narrow crooked timber-framed 17th-century English shop house seen exactly from the front, strictly flat side-on elevation with no perspective, filling the image from the base of its wall at the very bottom edge to the top of its roof near the top: a shop front at the bottom with a wooden door and a wide glowing window, a hanging painted shop sign on an iron bracket, two jettied upper floors leaning slightly, small glowing windows, dark beams over pale ochre plaster, a tiled roof. Same pixel art style and colours as the reference, high detail with small crisp pixels, no anti-aliasing. Everything around the house is flat solid pure magenta (#ff00ff). No people, no text.
+
+## city/house3.png
+
+- model: nano_banana_pro, 2k 9:16
+- references: 6f1c5a55 (image_references)
+
+One single tall stone-and-timber 17th-century English town house seen exactly from the front, strictly flat side-on elevation with no perspective, filling the image from the base of its wall at the very bottom edge to the top of its roof near the top: a stone ground floor with an arched wooden door and steps, a wall lantern glowing beside it, a timber balcony with railings on the first floor, glowing windows, dark beams over grey-blue plaster, a steep slate roof with a chimney. Same pixel art style and colours as the reference, high detail with small crisp pixels, no anti-aliasing. Everything around the house is flat solid pure magenta (#ff00ff). No people, no text.

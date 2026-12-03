@@ -18,6 +18,7 @@ func _ready() -> void:
 	Audio.music("title")
 	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void: Audio.sfx("menu_move", -6.0))
 	%Name.text = tr("TITLE_NAME")
+	_build_key_art()
 	%Sub.text = tr("TITLE_SUB")
 	_info.text = Build.label()
 	_range.text = tr("TITLE_TEST_RANGE")
@@ -31,6 +32,79 @@ func _ready() -> void:
 	_range.pressed.connect(func() -> void: get_tree().change_scene_to_file(RANGE_SCENE))
 	_slots.visible = false
 	_primary.grab_focus.call_deferred()
+
+
+const KEY_ART := "res://assets/ui/title_c/keyart.png"
+const LOGO := "res://assets/ui/title_c/logo.png"
+const ART_SCALE := 1.5   # 3 art pixels per key art pixel: fills a 294 px tall view, pixels stay square
+
+
+func _build_key_art() -> void:
+	## Direction C title (design/style-tests/v2-c/README.md): the pilgrim on the ridge above
+	## the City, the Celestial City far off, the logo over the sunrise. Without the art the
+	## plain title stays.
+	if not ResourceLoader.exists(KEY_ART):
+		return
+	$Background.visible = false
+	$Ground.visible = false
+	var holder := Control.new()
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.clip_contents = true
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	move_child(holder, 0)
+	var art := TextureRect.new()
+	art.texture = load(KEY_ART)
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.size = art.texture.get_size() * ART_SCALE
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(art)
+	var place := func() -> void:
+		art.position = ((holder.size - art.size) / 2.0).round()
+	holder.resized.connect(place)
+	place.call_deferred()
+	# a slow drift across the scene, a few pixels either way
+	var t := create_tween().set_loops()
+	t.tween_property(art, "position:x", 12.0, 9.0).as_relative().set_trans(Tween.TRANS_SINE)
+	t.tween_property(art, "position:x", -12.0, 9.0).as_relative().set_trans(Tween.TRANS_SINE)
+	# warm motes rising in the sunrise
+	var motes := CPUParticles2D.new()
+	motes.amount = 28
+	motes.lifetime = 9.0
+	motes.preprocess = 9.0
+	motes.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	motes.emission_rect_extents = Vector2(380, 10)
+	motes.direction = Vector2(0.2, -1)
+	motes.spread = 25.0
+	motes.gravity = Vector2.ZERO
+	motes.initial_velocity_min = 4.0
+	motes.initial_velocity_max = 10.0
+	motes.scale_amount_min = 1.0
+	motes.scale_amount_max = 1.0
+	motes.color = Color("ffd98a")
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 0))
+	fade.add_point(0.3, Color(1, 1, 1, 0.8))
+	fade.set_color(fade.get_point_count() - 1, Color(1, 1, 1, 0))
+	motes.color_ramp = fade
+	holder.add_child(motes)
+	holder.resized.connect(func() -> void: motes.position = Vector2(holder.size.x / 2.0, holder.size.y + 4))
+	# the logo in place of the text title
+	%Name.visible = false
+	var logo := TextureRect.new()
+	logo.texture = load(LOGO)
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_SCALE
+	logo.custom_minimum_size = logo.texture.get_size() * ART_SCALE
+	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	%Main.add_child(logo)
+	%Main.move_child(logo, 0)
+	%Sub.add_theme_color_override("font_outline_color", Color("1a1214"))
+	%Sub.add_theme_constant_override("outline_size", 4)
+	$Center/Stack/Main/Spacer.custom_minimum_size.y = 6
 
 
 func _show_slots() -> void:

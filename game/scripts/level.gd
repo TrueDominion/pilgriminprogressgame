@@ -38,6 +38,8 @@ var _lamp: PointLight2D          # Christian's lamp, the only light in the dark
 var _fill: ColorRect             # the colour behind the backdrop (sits outside the world's canvas)
 var _wind_t := 0.0
 var _sil := false                # direction A (design/art-bible-v2.md): silhouettes, smooth hi-res rendering
+var _layered := false            # direction C (design/style-tests/v2-c/README.md): art at 2x density, layered ground
+var _art := 0.5                  # world px per art px for direction C art (def "art_scale")
 const INK := Color("07050b")     # the silhouette black
 const RIM := Color(1.0, 0.78, 0.48, 0.35)   # warm light along the top edge of silhouettes
 
@@ -54,6 +56,8 @@ func _ready() -> void:
 		level_id = requested_id
 	def = JSON.parse_string(FileAccess.get_file_as_string(LEVEL_DIR + level_id + ".json"))
 	_sil = str(def.get("style", "")) == "silhouette"
+	_layered = str(def.get("style", "")) == "layered"
+	_art = float(def.get("art_scale", 0.5))
 	_set_view(_sil)
 	if SaveSystem.data.is_empty():
 		SaveSystem.select(0)
@@ -153,6 +157,9 @@ func _solid(x0: float, x1: float, h: float, kind := "") -> void:
 	shape.position = rect.get_center()
 	body.add_child(shape)
 	_world.add_child(body)
+	if _layered:
+		_layered_solid(x0, x1, h, kind)
+		return
 	if _sil and kind != "invisible":
 		var base := _ground_h(x0, x1) if kind in ["crates", "cart", "hedge", "cover"] else -12.0
 		_ink_rect(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, (h - base) * TILE))
@@ -199,7 +206,9 @@ func _platform(x0: float, x1: float, h: float, parent: Node = _world, colour := 
 	shape.position = Vector2((x0 + x1) * TILE / 2.0, -h * TILE + 2)
 	body.add_child(shape)
 	parent.add_child(body)
-	if _sil and colour == Color("8a5a34"):
+	if _layered and colour == Color("8a5a34"):
+		pass   # drawn by _layered_platform (its look is the platform's 4th element)
+	elif _sil and colour == Color("8a5a34"):
 		_ink_rect(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), body)
 	else:
 		_rect_poly(Rect2(x0 * TILE, -h * TILE, (x1 - x0) * TILE, 4), colour, body)
@@ -259,6 +268,8 @@ func _build() -> void:
 			_solid(s[0], s[1], s[2], s[3])
 	for p: Array in def.get("platforms", []):
 		var plat := _platform(p[0], p[1], p[2])
+		if _layered:
+			_layered_platform(p, plat)
 		if p.size() > 3 and p[3] == "slab" and _tex("tex_rock"):
 			# a stone slab over a rock: the shelter from arrows (stage 3)
 			var slab := Rect2(p[0] * TILE, -p[2] * TILE, (p[1] - p[0]) * TILE, 6)
@@ -395,8 +406,10 @@ func _layer(name: String, scroll: Vector2, bottom_y: float) -> Parallax2D:
 
 
 func _build_backdrop() -> void:
-	if _sil:
+	if _sil or _layered:
 		_build_backdrop_sil()
+		if _layered:
+			_build_sprites()
 		return
 	# Parallax: sky, distant city, street houses, near walls (back to front). Layers are
 	# mirrored copies, so they repeat without a seam. The town layers fade out past the gate.
@@ -446,9 +459,11 @@ func _build_backdrop_sil() -> void:
 	_fill.color = Color(str(def.get("fill", "1d1530")))
 	sky.add_child(_fill)
 	var dir := "res://assets/env/%s_v2/" % def.get("env", level_id)
+	if _layered:
+		dir = "res://assets/env/%s/" % def.get("env", level_id)   # direction C: layers sit with the other art
 	var order := 0
 	for l: Dictionary in def.get("layers", []):
-		var path: String = dir + "layer_%s.png" % l["name"]
+		var path: String = dir + ("%s.png" if _layered else "layer_%s.png") % l["name"]
 		if not ResourceLoader.exists(path):
 			continue
 		var tex: Texture2D = load(path)
@@ -456,7 +471,7 @@ func _build_backdrop_sil() -> void:
 		var px := Parallax2D.new()
 		px.scroll_scale = Vector2(l["scroll"][0], l["scroll"][1])
 		px.repeat_size = Vector2(tex.get_width() * sc, 0)
-		px.repeat_times = 3
+		px.repeat_times = maxi(3, ceili(float(ScreenFit.max_view.x) / px.repeat_size.x) + 2)   # narrow layers still cover the widest view
 		if l.get("front", false):
 			px.z_index = 20
 			add_child(px)
@@ -470,12 +485,14 @@ func _build_backdrop_sil() -> void:
 			var top := float(l["bottom"]) - float(l["base"])
 			band.polygon = PackedVector2Array([Vector2(0, top), Vector2(px.repeat_size.x, top),
 				Vector2(px.repeat_size.x, top + 400), Vector2(0, top + 400)])
-			band.color = Color(str(l.get("tint", "000000")))
+			band.color = Color(str(l.get("base_colour", l.get("tint", "000000"))))
 			px.add_child(band)
 		var spr := Sprite2D.new()
 		spr.texture = tex
 		spr.centered = false
 		spr.scale = Vector2(sc, sc)
+		if str(l.get("filter", "")) == "linear":
+			spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR   # a soft painted sky behind the pixels
 		spr.position = Vector2(0, float(l["bottom"]) - tex.get_height() * sc)
 		if l.has("tint"):
 			spr.modulate = Color(str(l["tint"]))
@@ -521,6 +538,112 @@ func _add_embers(e: Dictionary) -> void:
 	p.color_ramp = ramp
 	p.z_index = 15
 	_camera.add_child(p)
+
+
+# ------------------------------------------------------------------ direction C: layered ground
+
+func _env_tex(name: String) -> Texture2D:
+	var path := "res://assets/env/%s/%s.png" % [def.get("env", level_id), name]
+	return load(path) if ResourceLoader.exists(path) else null
+
+
+func _art_sprite(name: String, pos: Vector2, parent: Node = _world, flip := false, anchor := Vector2(0.5, 1.0)) -> Sprite2D:
+	## A direction C sprite at art scale; pos is where its anchor sits (default: bottom centre).
+	var tex := _env_tex(name)
+	if tex == null:
+		return null
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.scale = Vector2(_art, _art)
+	spr.flip_h = flip
+	spr.position = pos - Vector2(tex.get_width(), tex.get_height()) * _art * anchor
+	parent.add_child(spr)
+	return spr
+
+
+func _strip(name: String, x0: float, x1: float, top: float, parent: Node = _world) -> Sprite2D:
+	## A texture repeated across [x0, x1] (world px), anchored to the world so it never slides.
+	var tex := _env_tex(name)
+	if tex == null:
+		return null
+	var spr := Sprite2D.new()
+	spr.texture = tex
+	spr.centered = false
+	spr.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	spr.region_enabled = true
+	spr.region_rect = Rect2(x0 / _art, 0, (x1 - x0) / _art, tex.get_height())
+	spr.scale = Vector2(_art, _art)
+	spr.position = Vector2(x0, top)
+	parent.add_child(spr)
+	return spr
+
+
+func _plain(s: Array) -> bool:
+	return s.size() < 4 or str(s[3]) == ""
+
+
+func _layered_solid(x0: float, x1: float, h: float, kind: String) -> void:
+	## Plain ground: the street in cross-section (cobbles over earth and brick), dark fill
+	## below, and a crumbling end with roots wherever the ground stops. Other kinds are
+	## props standing on the ground (their texture has the kind's name).
+	if kind == "invisible" or kind == "wall":
+		return
+	var gd: Dictionary = def.get("ground", {})
+	if kind != "":
+		_art_sprite(kind, Vector2((x0 + x1) * TILE / 2.0, -_ground_h(x0, x1) * TILE + 1.0))
+		return
+	var top := -h * TILE
+	var strip := _strip(str(gd.get("tex", "ground")), x0 * TILE, x1 * TILE, top)
+	var depth := strip.texture.get_height() * _art if strip else 0.0
+	_rect_poly(Rect2(x0 * TILE, top + depth - 1, (x1 - x0) * TILE, 600), Color(str(gd.get("fill", "1a1214"))))
+	var right := true
+	var left := true
+	for o: Array in def["solids"]:
+		if not _plain(o):
+			continue
+		if is_equal_approx(float(o[0]), x1) and float(o[2]) >= h:
+			right = false
+		if is_equal_approx(float(o[1]), x0) and float(o[2]) >= h:
+			left = false
+	var cap := str(gd.get("end", "end_right"))
+	var over := float(gd.get("end_overhang", 6))
+	if right:
+		_art_sprite(cap, Vector2(x1 * TILE + over, top), _world, false, Vector2(1.0, 0.0))
+	var step := false
+	for o: Array in def["solids"]:
+		if _plain(o) and is_equal_approx(float(o[1]), x0) and float(o[2]) < h:
+			step = true
+	if step and gd.has("step"):
+		_art_sprite(str(gd["step"]), Vector2(x0 * TILE + float(gd.get("step_overlap", 20)), top), _world, false, Vector2(1.0, 0.0))
+	elif left:
+		_art_sprite(cap, Vector2(x0 * TILE - over, top), _world, true, Vector2(0.0, 0.0))
+
+
+func _layered_platform(p: Array, body: Node) -> void:
+	## A ledge's look: "plank" (default) repeats across it; any other name is one sprite
+	## whose top edge is the ledge (a balcony, a cart's awning).
+	var look := str(p[3]) if p.size() > 3 else "plank"
+	var top := -float(p[2]) * TILE
+	if look == "plank":
+		_strip("plank", float(p[0]) * TILE, float(p[1]) * TILE, top - 1.0, body)
+	elif look != "none":
+		_art_sprite(look, Vector2((float(p[0]) + float(p[1])) * TILE / 2.0, top - 1.0), body, false, Vector2(0.5, 0.0))
+
+
+func _build_sprites() -> void:
+	## def "sprites": [{"tex", "x" (tiles, centre), "h" (tiles, bottom), "z", "flip",
+	## "top": true to anchor by the top edge instead}]: house fronts, lamps, drains, roots.
+	var gd: Dictionary = def.get("ground", {})
+	if gd.has("pit"):
+		# the dark below street level, so gaps read as drops rather than windows on the sky
+		var b: Array = def.get("bounds", [0, 200])
+		_rect_poly(Rect2((float(b[0]) - 40) * TILE, float(gd.get("pit_top", 16)), (float(b[1]) - float(b[0]) + 80) * TILE, 800), Color(str(gd["pit"])))
+	for d: Dictionary in def.get("sprites", []):
+		var anchor := Vector2(0.5, 0.0 if d.get("top", false) else 1.0)
+		var spr := _art_sprite(str(d["tex"]), _tile_pos(float(d["x"]), float(d.get("h", 0))), _world, d.get("flip", false), anchor)
+		if spr:
+			spr.z_index = int(d.get("z", 0))
 
 
 func _bd_y(bd: Dictionary, name: String, fallback: float) -> float:
@@ -1126,6 +1249,8 @@ func _spawn_player() -> void:
 	# the burden comes off at the Cross (stage 4) and stays off
 	player.burdened = not SaveSystem.data.get("flags", {}).get("burden_off", false)
 	player.silhouette = _sil
+	if def.has("player_set"):
+		player.use_set(str(def["player_set"]), float(def.get("art_scale", 0.5)))
 	_world.add_child(player)
 	var sp: Array = def["spawn"]
 	_checkpoint_pos = _tile_pos(sp[0], sp[1])
@@ -1153,7 +1278,8 @@ func _physics_process(delta: float) -> void:
 	if player.global_position.y > def.get("fall_limit", 10) * TILE and not _fading:
 		_respawn()
 	var cam := player.global_position + Vector2(0, -40)
-	_camera.global_position = cam if _sil else cam.round()   # smooth view: no whole-pixel steps
+	var d := float(ScreenFit.art_density)
+	_camera.global_position = cam if _sil else (cam * d).round() / d   # whole art pixels
 	for r: Array in def.get("camera_regions", []):
 		# separate areas (an optional detour) keep the camera inside their own walls
 		var tx := player.global_position.x / TILE

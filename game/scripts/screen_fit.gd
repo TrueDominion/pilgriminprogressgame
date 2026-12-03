@@ -13,6 +13,11 @@ var min_view := Vector2i(480, 270)
 var max_view := Vector2i(720, 416)
 var scale_factor: int = 1
 var view_size := Vector2i(480, 270)
+## Art pixels per world pixel (display.json "art_density"). At 2 the world keeps its units
+## but the screen is drawn at full resolution, so art made at twice the density and drawn at
+## half scale keeps every pixel (direction C, design/style-tests/v2-c/README.md). Scaling
+## stays a whole number, so the pixels stay square and sharp.
+var art_density := 1
 ## Direction A (silhouette) stages draw smooth hi-res art: the same world view, scaled by
 ## any factor to fill the screen, instead of whole-number pixel scaling. Set by the level.
 var smooth := false:
@@ -36,6 +41,7 @@ func _load_config() -> void:
 			min_view = Vector2i(data["min_view"][0], data["min_view"][1])
 		if data.has("max_view"):
 			max_view = Vector2i(data["max_view"][0], data["max_view"][1])
+		art_density = int(data.get("art_density", 1))
 
 
 func _fit() -> void:
@@ -50,7 +56,8 @@ func _fit() -> void:
 	if smooth:
 		# the minimum view's height fills the screen; wider screens see more, up to the cap
 		view_size = Vector2i(clampi(int(size.x * float(min_view.y) / size.y), min_view.x, max_view.x), min_view.y)
-	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if smooth else Window.CONTENT_SCALE_MODE_VIEWPORT
+	var full_res := smooth or art_density > 1
+	win.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if full_res else Window.CONTENT_SCALE_MODE_VIEWPORT
 	win.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	win.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL if smooth else Window.CONTENT_SCALE_STRETCH_INTEGER
 	win.content_scale_size = view_size
