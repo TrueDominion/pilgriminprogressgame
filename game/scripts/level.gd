@@ -29,7 +29,8 @@ var hazards: Hazards
 var _lamps: HopeLamps
 var _dust: Polygon2D             # the dusty parlour (stage 4): hides its route until settled
 var _permanent := {}             # hidden group id -> true when a reveal never fades
-var _targets: Array = []         # sword targets: {id, rect, hp, node}
+var _targets: Array = []         # sword targets: {id, rect, hp, node} or moving ones {node, offset, size, handler}
+var boss: Node2D                 # the stage's boss while the fight is on (Apollyon)
 var _barriers: Array = []        # {node, open_when}
 var _warm: CanvasModulate        # the arbour's drowsy warmth (stage 5)
 var _wind_t := 0.0
@@ -307,7 +308,7 @@ func _build() -> void:
 		_add_sign(sg)
 	for ev: Dictionary in def.get("events", []):
 		_add_event(ev, flags)
-	if def.has("rocks") or def.has("arrows") or def.has("throwers") or def.has("swipes"):
+	if def.has("rocks") or def.has("arrows") or def.has("throwers") or def.has("swipes") or def.has("boss"):
 		hazards = Hazards.new()
 		_world.add_child(hazards)
 		hazards.setup(self)
@@ -624,6 +625,11 @@ func _run_event(ev: Dictionary) -> void:
 				t.tween_callback(func() -> void: _follower.visible = false)
 		"reveal":
 			_reveal(str(ev["reveals"]))
+		"boss":
+			# the fight begins after the lines; the event's checkpoint is where a lost phase restarts
+			boss = load("res://scripts/boss_apollyon.gd").new()
+			_world.add_child(boss)
+			boss.setup(self, def["boss"])
 		"return":
 			# turned back: to the last waystation
 			await _teleport(_checkpoint_pos)
@@ -823,6 +829,7 @@ func _sync_armour() -> void:
 	player.max_hope = 4 if f.get("has_helmet", false) else 3
 	if player.max_hope > had:
 		player.hope += player.max_hope - had
+	player.refresh_look()
 
 
 func _add_target(t: Dictionary) -> void:
@@ -842,9 +849,34 @@ func _add_target(t: Dictionary) -> void:
 	_targets.append({"id": t["id"], "rect": Rect2(pos + Vector2(-8, -34), Vector2(16, 34)), "hp": int(t.get("hp", 2)), "node": holder})
 
 
+func target_rect(t: Dictionary) -> Rect2:
+	if t.has("handler"):
+		return Rect2((t["node"] as Node2D).global_position + t["offset"], t["size"])
+	return t["rect"]
+
+
+## Lets a moving target (a boss) take sword strikes and deflected projectiles.
+func add_moving_target(node: Node2D, offset: Vector2, size: Vector2, handler: Callable) -> Dictionary:
+	var t := {"id": node.name, "node": node, "offset": offset, "size": size, "handler": handler}
+	_targets.append(t)
+	return t
+
+
+## Called by Hazards for a projectile Christian sent back: true if it struck a target.
+func projectile_hits_target(pos: Vector2) -> bool:
+	for t: Dictionary in _targets:
+		if t.has("handler") and target_rect(t).has_point(pos):
+			(t["handler"] as Callable).call("deflect")
+			return true
+	return false
+
+
 func _on_attack(hitbox: Rect2) -> void:
 	for t: Dictionary in _targets.duplicate():
-		if not hitbox.intersects(t["rect"]):
+		if not hitbox.intersects(target_rect(t)):
+			continue
+		if t.has("handler"):
+			(t["handler"] as Callable).call("sword")
 			continue
 		t["hp"] -= 1
 		var node: Node2D = t["node"]
@@ -1146,7 +1178,10 @@ func _respawn() -> void:
 	Audio.sfx("respawn", -2.0)
 	var t := create_tween()
 	t.tween_property(_fade, "color:a", 1.0, 0.3)
-	t.tween_callback(func() -> void: player.respawn_at(_checkpoint_pos))
+	t.tween_callback(func() -> void:
+		player.respawn_at(_checkpoint_pos)
+		if boss and boss.has_method("restart_phase"):
+			boss.restart_phase())
 	t.tween_property(_fade, "color:a", 0.0, 0.3)
 	t.tween_callback(func() -> void: _fading = false)
 
