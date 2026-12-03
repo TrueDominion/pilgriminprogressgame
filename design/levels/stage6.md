@@ -47,3 +47,25 @@ A: valley entrance. B: boss start. Phase restarts inside the fight. C and D: in 
 - Apollyon's design: scales, wings, smoke and fire. Dramatic, not grotesque. No open wounds, no gore, no realistic teeth close-ups.
 - The dark section must not be unplayable on a bright screen in sunlight: keep a faint ambient at 8%.
 - Reduce-flashing setting softens the fire and dart glow.
+
+## Built: greybox, 2026-12-03
+
+`game/data/levels/stage6.json`. A horizontal stage of 240 tiles: the green valley (0 to 60), Apollyon's arena (62 to 97), the Valley of the Shadow in the dark (104 to 204), then dawn and Faithful. Stage 5 now leads here. Borrows Stage 4's art and Stage 3's music until Stage 6's own exist. Apollyon is a stand-in shape (dark body, wings, ember eyes) until his art exists.
+
+| Item | As built |
+|---|---|
+| New systems | The boss (`game/scripts/boss_apollyon.gd`, tuned from the level's `boss` entry); fiery darts the shield sends back into him; a sword strike counts only while he recovers after a swipe, once per opening; the darkness (`dark`: the world falls to 8% outside Christian's lamp, a 64 px light) with the backdrop darkened to match; signposts that light the path ahead for 8 s once read (`lights`); a fight left mid-way starts again on return |
+| Arena | He arrives before his lines and hovers on screen while they play. The far wall holds until he flees. Losing all Hope returns Christian to waystation B with the current phase restarted at 4 hits |
+| Phases | 1: volleys of 3 darts every 2.6 s after a 0.8 s glow. 2: he follows for 1.2 s, winds up 0.6 s, swipes, then can be struck for 1.3 s. 3: darts and swipes alternate every 3.2 s, every 2.2 s volleys, floor fire every 2.6 s; a strike within 1.5 s of a deflect counts twice |
+| After the fight | Micah 7:8, he flies off, the leaves of the tree of life restore Hope, and his Scroll is collected |
+| The dark | A narrow path with three ditch gaps (a fall fails) and three quag pits (deep mud); two Book-lit signposts; waystations C and D; Scroll 3 on a ledge only the lamp shows |
+| Dawn | Psalm 23:4 heard ahead (KJV, per gdd.md), Amos 5:8 at daybreak, Faithful at the exit |
+| Dialogue | 19 lines (`content/dialogue/stage6.csv`); speaker names added for Stage 5 and 6 characters |
+| Tests | The bot fights the boss (blocks darts, keeps clear of wind-ups, strikes in the opening): the fight takes about 47 s of perfect play, the stage 79 s. `stage6_test`: the wall holds; losing all Hope keeps phase 2 and resets it to 4 hits; leaving mid-fight re-arms it; the defeat opens the wall, restores Hope and collects the Scroll; the dark is 0.08 with the lamp at 1.4, full light outside |
+
+Changes from the beat map:
+- Apollyon's "x" home is 16 tiles from the trigger so he is on screen when he speaks.
+- The whispering voices are one narrated line until a whisper sound exists.
+- A real fight will be longer than the bot's 47 s (missed blocks, missed openings, phase restarts). Whether it lands near 2.5 minutes for an 8-year-old needs a human playtest (verify).
+
+Still needed: art (Apollyon, the green valley, the dark valley, Faithful, ditch and quag), music for the fight and the dark, whispers, a dart whoosh and a swipe; reduce-flashing for the dart glow and floor fire.

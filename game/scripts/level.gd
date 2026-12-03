@@ -33,6 +33,9 @@ var _targets: Array = []         # sword targets: {id, rect, hp, node} or moving
 var boss: Node2D                 # the stage's boss while the fight is on (Apollyon)
 var _barriers: Array = []        # {node, open_when}
 var _warm: CanvasModulate        # the arbour's drowsy warmth (stage 5)
+var _dark: CanvasModulate        # the Valley of the Shadow (stage 6): near black outside the lamp
+var _lamp: PointLight2D          # Christian's lamp, the only light in the dark
+var _fill: ColorRect             # the colour behind the backdrop (sits outside the world's canvas)
 var _wind_t := 0.0
 
 @onready var _camera: Camera2D = $Camera
@@ -233,6 +236,8 @@ func _build() -> void:
 	if def.has("gloom"):
 		_gloom = CanvasModulate.new()
 		add_child(_gloom)
+	if def.has("dark"):
+		_build_dark()
 	for b: Array in def.get("blocks", []):
 		_block(b[0], b[1], b[2], b[3])
 	for hd: Dictionary in def.get("hidden", []):
@@ -361,6 +366,7 @@ func _build_backdrop() -> void:
 	sky.layer = -10
 	add_child(sky)
 	var fill := ColorRect.new()
+	_fill = fill
 	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fill.color = Color(str(def.get("fill", "1d1530")))   # behind every layer; a hillside green on the climb
 	sky.add_child(fill)
@@ -570,6 +576,8 @@ func _mud_surface(x0: float, x1: float, h: float, colour: Color) -> void:
 func _add_event(ev: Dictionary, flags: Dictionary) -> void:
 	## A one-time scripted moment, triggered by walking past tile x.
 	var flag := "%s_%s" % [level_id, ev["id"]]
+	if str(ev.get("action", "")) == "boss" and not flags.get(level_id + "_boss_done", false):
+		flags.erase(flag)   # left mid-fight: the fight starts again when he walks back in
 	if flags.get(flag, false):
 		return
 	_area(_tile_pos(ev["x"], ev.get("h", 0)) + Vector2(0, -48), Vector2(16, 160), func() -> void:
@@ -596,6 +604,14 @@ func _run_event(ev: Dictionary) -> void:
 		if hn:
 			hn.visible = true
 	match str(ev.get("action", "")):
+		"boss":
+			# he arrives before the lines and holds still while they play (he waits while the
+			# level is busy); the stage's last checkpoint is where a lost phase restarts
+			boss = load("res://scripts/boss_apollyon.gd").new()
+			_world.add_child(boss)
+			boss.setup(self, def["boss"])
+			boss.defeated.connect(_boss_defeated)
+			await get_tree().create_timer(0.9).timeout
 		"rescue":
 			# Christian sinks whatever the player does; a helper appears and pulls him out
 			player.no_fail = true
@@ -625,11 +641,6 @@ func _run_event(ev: Dictionary) -> void:
 				t.tween_callback(func() -> void: _follower.visible = false)
 		"reveal":
 			_reveal(str(ev["reveals"]))
-		"boss":
-			# the fight begins after the lines; the event's checkpoint is where a lost phase restarts
-			boss = load("res://scripts/boss_apollyon.gd").new()
-			_world.add_child(boss)
-			boss.setup(self, def["boss"])
 		"return":
 			# turned back: to the last waystation
 			await _teleport(_checkpoint_pos)
@@ -1023,6 +1034,7 @@ func _physics_process(delta: float) -> void:
 		player.surface = "grass" if player.global_position.x >= float(def.get("field_from", 99999)) * TILE else "stone"
 	_update_town_fade()
 	_update_gloom()
+	_update_dark()
 	_update_barriers()
 	_update_wind(delta)
 	if def.has("walk_only"):
@@ -1032,6 +1044,98 @@ func _physics_process(delta: float) -> void:
 	_update_focus()
 	if not _focus.is_empty() and not player.frozen and Input.is_action_just_pressed("action"):
 		_interact(_focus)
+
+
+func _build_dark() -> void:
+	## def "dark": [x0, x1, ambient]. Outside the lamp the world falls to the ambient (8%
+	## by default: never pitch black, so a bright screen in sunlight stays playable).
+	_dark = CanvasModulate.new()
+	add_child(_dark)
+	_lamp = PointLight2D.new()   # carried by Christian once he exists (see _update_dark)
+	_lamp.texture = _light_texture()
+	_lamp.color = Color(1.0, 0.86, 0.6)
+	_lamp.energy = 0.0
+	_lamp.position = Vector2(0, -24)
+
+
+func _light_texture() -> Texture2D:
+	## A soft disc 128 px across: the 64 px radius of design/levels/stage6.md.
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.add_point(0.55, Color(1, 1, 1, 0.8))
+	g.set_color(g.get_point_count() - 1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 128
+	t.height = 128
+	return t
+
+
+func _update_dark() -> void:
+	if _dark == null:
+		return
+	if _lamp.get_parent() == null:
+		player.add_child(_lamp)
+	var d: Array = def["dark"]
+	var x := player.global_position.x / TILE
+	var ramp := 10.0
+	var t := clampf(minf((x - d[0]) / ramp, (d[1] - x) / ramp), 0.0, 1.0)
+	var amb := float(d[2]) if d.size() > 2 else 0.08
+	_dark.color = Color.WHITE.lerp(Color(amb, amb, amb * 1.2), t)
+	if _fill:
+		_fill.modulate = _dark.color   # the fill is on its own layer, so it is darkened by hand
+	_lamp.energy = 1.4 * t
+
+
+func _light_path(span: Array) -> void:
+	## A signpost read by the Book lights the way ahead for a while (span: [x0, x1, seconds]).
+	var secs := float(span[2]) if span.size() > 2 else 6.0
+	var x := float(span[0])
+	while x <= float(span[1]):
+		var l := PointLight2D.new()
+		l.texture = _light_texture()
+		l.color = Color(0.95, 0.85, 0.55)
+		l.energy = 0.0
+		l.position = _tile_pos(x, span[3] if span.size() > 3 else 0) + Vector2(0, -20)
+		_world.add_child(l)
+		var tw := create_tween()
+		tw.tween_property(l, "energy", 0.9, 0.5)
+		tw.tween_interval(secs)
+		tw.tween_property(l, "energy", 0.0, 1.5)
+		tw.tween_callback(l.queue_free)
+		x += 4.0
+
+
+func _boss_defeated() -> void:
+	## He flies away. Lines, then a healing leaf restores Hope, and the Scroll he drops is
+	## always collected (def boss: "defeat_lines", "scroll").
+	var cfg: Dictionary = def["boss"]
+	_busy = true
+	player.no_fail = true
+	SaveSystem.data["flags"][level_id + "_boss_done"] = true
+	await Dialogue.say(cfg.get("defeat_lines", []))
+	var tw := create_tween()
+	tw.tween_property(boss, "position", boss.position + Vector2(260, -220), 1.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(boss, "modulate:a", 0.0, 1.6)
+	await tw.finished
+	_targets = _targets.filter(func(t: Dictionary) -> bool: return t.get("node") != boss)
+	boss.queue_free()
+	boss = null
+	await Dialogue.say(cfg.get("after_lines", []))
+	player.hope = player.max_hope
+	Audio.sfx("checkpoint")
+	var sid := str(cfg.get("scroll", ""))
+	if sid != "" and not sid in SaveSystem.data.get("scrolls", []):
+		SaveSystem.data["scrolls"].append(sid)
+		Audio.sfx("scroll")
+		_toast(tr("HUD_SCROLL_FOUND"))
+	_update_hud()
+	player.no_fail = false
+	_busy = false
+	_save_progress()
 
 
 func _update_gloom() -> void:
@@ -1100,6 +1204,8 @@ func _interact(it: Dictionary) -> void:
 		_busy = false
 		if sg.has("reveals"):
 			_reveal(sg["reveals"])
+		if sg.has("lights"):
+			_light_path(sg["lights"])
 
 
 func _reveal(id: String) -> void:

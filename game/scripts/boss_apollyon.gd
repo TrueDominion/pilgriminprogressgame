@@ -178,7 +178,8 @@ func _melee_cycle(delta: float) -> void:
 			var to := p.x + (34.0 if p.x > global_position.x else -34.0) * -1.0
 			position.x = move_toward(position.x, clampf(to, float(cfg["x0"]) * TILE, float(cfg["x1"]) * TILE), 60.0 * delta)
 			position.y = move_toward(position.y, _home.y, 200.0 * delta)
-			if absf(p.x - global_position.x) < 56.0 or _t > 2.5:
+			# he stalks a moment before winding up ("stalk" seconds), so the swing can be read
+			if (absf(p.x - global_position.x) < 56.0 and _t > _tune("stalk")) or _t > 2.5 + _tune("stalk"):
 				state = "windup"
 				_t = 0.0
 		"windup":
@@ -247,6 +248,10 @@ func take_hit(kind: String) -> void:
 	elif kind == "sword" and vulnerable:
 		dmg = 2 if _combo > 0.0 else 1
 		_combo = 0.0
+		# one strike per opening: he shakes it off and comes again
+		vulnerable = false
+		state = "approach"
+		_t = 0.0
 	if dmg == 0:
 		Audio.sfx("menu_select", -6.0, 0.0, 0.6)   # a dull clang: not now
 		return
@@ -254,7 +259,7 @@ func take_hit(kind: String) -> void:
 	Audio.sfx("land_heavy", 0.0, 0.05, 0.8)
 	var t := create_tween()
 	t.tween_property(_body, "modulate", Color(1.6, 1.3, 1.3), 0.05)
-	t.tween_property(_body, "modulate", Color.WHITE if not vulnerable else Color(0.75, 0.75, 0.85), 0.15)
+	t.tween_property(_body, "modulate", Color.WHITE, 0.15)
 	_update_bar()
 	if hp <= 0:
 		if phase < 3:

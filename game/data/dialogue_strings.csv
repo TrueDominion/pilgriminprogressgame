@@ -116,3 +116,22 @@ S5_SHIELD,"They gave him a shield. Hold Shield while facing what is thrown, and 
 S5_FRUIT_SIGN,Face the thrower and hold the shield. Send three back.
 S5_HELMET,And they gave him a helmet. His Hope is stronger now.
 S5_END_01,"So they harnessed him from head to foot with what was of proof, lest he should meet with assaults in the way."
+STAGE6_TITLE,The Valley of the Shadow
+S6_INTRO_01,"Christian went down into the Valley of Humiliation. It was a hard going down, and he went very warily."
+S6_SIGN_VALLEY,The Valley of Humiliation. He that is down needs fear no fall.
+S6_ARRIVES,A foul fiend came over the field to meet him. His name was Apollyon.
+S6_APOLLYON_01,"Whence come you, and whither are you bound?"
+S6_CHRISTIAN_01,"I am come from the City of Destruction, and am going to the City of Zion."
+S6_APOLLYON_02,By this I perceive thou art one of my subjects. That country is mine. Go back.
+S6_CHRISTIAN_02,I have given myself to the King of princes. How can I go back from Him?
+S6_APOLLYON_03,Then prepare thyself. Thou shalt go no further.
+S6_CHRISTIAN_WIN,"Rejoice not against me, O mine enemy: when I fall, I shall arise."
+S6_APOLLYON_FLEES,"With that, Apollyon spread his dragon's wings and sped him away, and Christian saw him no more."
+S6_LEAF,A hand came to him with leaves of the tree of life. He laid them to his wounds and was healed. Apollyon had dropped a Scroll.
+S6_SHADOW_01,"Beyond lay the Valley of the Shadow of Death. The path was very narrow: a deep ditch on the one hand, a quag on the other."
+S6_SIGN_PATH,Keep to the path. Thy word is a lamp unto my feet.
+S6_VOICES_01,"Voices whispered grievous things, and Christian thought they were his own. He went on, saying, I will walk in the strength of the Lord God."
+S6_PSALM,"Though I walk through the valley of the shadow of death, I will fear no evil: for thou art with me."
+S6_DAWN_01,"Then the day broke, and Christian said, He hath turned the shadow of death into the morning."
+S6_FAITHFUL_01,Christian! I am glad to see thee. I left our town soon after thee.
+S6_END_01,"So the two went on together, and talked of all that had happened to them."

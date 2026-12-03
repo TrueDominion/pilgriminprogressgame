@@ -1,0 +1,81 @@
+{
+  "_doc": "Stage 6 greybox, from design/levels/stage6.md. The green Valley of Humiliation (0 to 60), Apollyon's arena (62 to 96; the far wall opens when he flees), then the Valley of the Shadow of Death in the dark (dark: [x0, x1, ambient]; Christian's lamp lights 64 px). The narrow path runs between the ditch (open gaps: a fall fails) and the quag (deep_mud: sinking fails). Signposts with lights: [x0, x1, seconds] light the path ahead for a while once read. boss: Apollyon's tuning per phase (every: seconds between volleys, warn: telegraph, dart_speed px/s, recover: seconds he can be struck after a swipe, stalk: seconds he follows before a wind-up). env and music borrow Stage 4 and Stage 3 until Stage 6's own exist.",
+  "id": "stage6",
+  "title_key": "STAGE6_TITLE",
+  "next": "",
+  "env": "stage4",
+  "music": "stage3",
+  "assumes": ["burden_off", "has_roll", "has_sword", "has_shield", "has_helmet"],
+  "bounds": [0, 240],
+  "spawn": [3, 0],
+  "reveal_seconds": 8,
+  "fall_limit": 10,
+  "field_from": 0,
+  "fill": "3f5a34",
+  "backdrop": {"sky": [-30], "fields": [10]},
+  "intro": ["S6_INTRO_01"],
+  "dark": [104, 204, 0.08],
+  "solids": [
+    [-4, 0, 14, "invisible"],
+    [0, 112, 0],
+    [114, 126, 0],
+    [129, 141, 0],
+    [143, 152, 0],
+    [155, 168, 0],
+    [168, 171, 3],
+    [171, 178, 0],
+    [181, 240, 0],
+    [240, 244, 14, "invisible"]
+  ],
+  "deep_mud": [[126, 129], [152, 155], [178, 181]],
+  "platforms": [
+    [24, 27, 4],
+    [30, 33, 7]
+  ],
+  "barriers": [
+    {"id": "arena_far", "blocks": [[97, 98, 12, 0]], "open_when": ["stage6_boss_done"], "colour": "352a52"}
+  ],
+  "boss": {
+    "x": 82, "h": 0, "hover": 5, "x0": 66, "x1": 95,
+    "phases": [
+      {"every": 2.6, "warn": 0.8, "dart_speed": 150, "recover": 1.4, "stalk": 1.2},
+      {"every": 2.6, "warn": 0.6, "dart_speed": 150, "recover": 1.3, "stalk": 1.2},
+      {"every": 2.2, "warn": 0.5, "dart_speed": 165, "recover": 1.1, "stalk": 0.9}
+    ],
+    "defeat_lines": ["S6_CHRISTIAN_WIN", "S6_APOLLYON_FLEES"],
+    "after_lines": ["S6_LEAF"],
+    "scroll": "s6_apollyon"
+  },
+  "npcs": [
+    {"id": "faithful", "x": 226, "h": 0, "colour": "7a9bb8", "faces": "left"}
+  ],
+  "events": [
+    {"id": "apollyon", "x": 66, "lines": ["S6_ARRIVES", "S6_APOLLYON_01", "S6_CHRISTIAN_01", "S6_APOLLYON_02", "S6_CHRISTIAN_02", "S6_APOLLYON_03"], "action": "boss"},
+    {"id": "shadow", "x": 102, "if_flags": ["stage6_boss_done"], "lines": ["S6_SHADOW_01"]},
+    {"id": "voices", "x": 146, "lines": ["S6_VOICES_01"]},
+    {"id": "dawn", "x": 206, "lines": ["S6_PSALM", "S6_DAWN_01"]}
+  ],
+  "signs": [
+    {"id": "valley", "x": 10, "h": 0, "lines": ["S6_SIGN_VALLEY"]},
+    {"id": "path1", "x": 108, "h": 0, "lines": ["S6_SIGN_PATH"], "lights": [110, 142, 8]},
+    {"id": "path2", "x": 159, "h": 0, "lines": ["S6_SIGN_PATH"], "lights": [160, 196, 8]}
+  ],
+  "checkpoints": [
+    {"id": "A", "x": 6, "h": 0},
+    {"id": "B", "x": 62, "h": 0},
+    {"id": "C", "x": 118, "h": 0},
+    {"id": "D", "x": 160, "h": 0}
+  ],
+  "scrolls": [
+    {"id": "s6_ledge", "x": 31, "h": 7},
+    {"id": "s6_dark", "x": 169, "h": 3},
+    {"id": "s6_apollyon", "x": 90, "h": 0, "requires_flag": "stage6_boss_done", "_note": "dropped by Apollyon; collected by the defeat itself"}
+  ],
+  "light_arcs": [
+    [4, 22, 0, 3], [36, 58, 0, 3],
+    [112, 114, 0, 2], [126, 129, 0, 2], [141, 143, 0, 2], [152, 155, 0, 2], [178, 181, 0, 2],
+    [208, 222, 0, 4]
+  ],
+  "exit": {"x": 232, "h": 0, "lines": ["S6_FAITHFUL_01", "S6_END_01"]},
+  "props": []
+}
