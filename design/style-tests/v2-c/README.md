@@ -22,3 +22,13 @@ All images are nano_banana_pro at 2k, 2 credits each (18 in total). The style re
 - **Ground:** a layered path built from side-on tile pieces. Each piece has a walkable lip (cobbles, grass, planks, stone) with a lit edge, then two or three underground strata, with set pieces like drains, cellar windows, roots, bones and buried pots. Each stage gets a dark blurred foreground layer at the bottom edge.
 - **Platforms:** made from things that belong in the world (steps, crates, carts, balconies, tussocks, logs, rope bridges), never floating bars.
 - **Light:** warm against cool, with lit windows, lantern and Book light, and embers.
+
+## On-device comparison of pixel density (2026-12-03)
+
+`device/` shows the City sample as it would appear on an iPhone screen (2556x1179, verify per model) at each candidate density. It was made with `tools/device_preview.py` from `art-src/style-tests/v2-c/C7-level-city-wide.png`, which is C7 outpainted wider (job b7debda7, 2 credits) so Christian fills the same share of the screen as in the game.
+
+- `1-480x270.png`, `2-960x540.png`, `3-1920x1080.png`: full screens at the phone's own pixels. Open them full screen on the phone.
+- `compare-1to1.png`: the same part of the screen side by side, 1:1 with device pixels. `compare-face.png` is a close-up of Christian.
+- Only the density differs between the three. The colours are left as generated.
+
+Christian is the same physical size on screen in all three: about 192 device pixels, or roughly 1 cm on a phone. Only the fineness of his pixels changes.
