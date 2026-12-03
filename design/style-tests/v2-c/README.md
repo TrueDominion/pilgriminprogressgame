@@ -45,3 +45,13 @@ The owner chose option 2: art at twice the world's pixel density, drawn at half 
 - Captures: `screens/title.jpg`, `screens/city-start.jpg`, `screens/city-upper-street.jpg`, `screens/city_c_play.mp4`.
 
 Known issues: the video-made animations wobble slightly frame to frame (pipeline limit). The far skyline is one short strip that repeats. Only the burdened set exists at this density; free and armoured are still to make.
+
+## Depth pass: the lower half of the City screen (2026-12-03)
+
+Owner feedback: the bottom half was flat and needed the depth of sample C7. Changes:
+
+- The camera shows about 100 px below the street, up from 60, so the street sits about two thirds of the way down the screen, as in C7.
+- Under the street strip there is now a cross-section: foundations, roots and stones, then a lower dirt floor (`under.png`). Under raised street a second strip of earth, brick and stone fills down to the same floor (`under_fill.png`), so the floor runs level along the whole level.
+- Underground details: a lit cellar room, rocks, a mossy boulder, weeds, a dripping pipe, a half-buried wheel, bones.
+- At a drop the earth crumbles away with a dark rim (`scripts/eroded_edge.gdshader`). Where two textures meet, the top one dissolves into the one below with an ordered dither, so no straight seam shows.
+- The foreground has a textured fence, weeds, ferns and rocks (`front.png`) in place of the black silhouette.

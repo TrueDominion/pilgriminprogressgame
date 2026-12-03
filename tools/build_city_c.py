@@ -31,6 +31,9 @@ GROUND = 0.1016
 DETAIL = 0.165
 # Props: a crate is 329 source px; 0.097 makes it 32 art px (one 16 px world tile).
 PROP = 0.097
+# Under-street details sheet (its item 6, a pit side, is not used: the shader crumbles the
+# strip instead): 0.11 puts its rocks and weeds at the size of the strip's own.
+UNDER = 0.11
 
 # name: (source, crop box or None, scale or (w, h) target, key magenta, palette)
 JOBS = {
@@ -52,11 +55,26 @@ JOBS = {
     "cart": ("city/props.png", (131, 981, 814, 1638), PROP, True, True),
     "lamp": ("city/props.png", (1234, 905, 1669, 1626), PROP, True, True),
     "sign": ("city/props.png", (1883, 1042, 2275, 1623), PROP, True, True),
+    # under-street details (city/under_details.png): the cellar room is about one and a half
+    # Christians wide
+    "cellar_room": ("city/under_details.png", (90, 70, 1040, 770), UNDER, True, True),
+    "rocks": ("city/under_details.png", (1140, 160, 1740, 530), UNDER, True, True),
+    "boulder": ("city/under_details.png", (1860, 100, 2430, 550), UNDER, True, True),
+    "weeds": ("city/under_details.png", (170, 820, 890, 1190), UNDER, True, True),
+    "pipe": ("city/under_details.png", (1010, 690, 1640, 1180), UNDER, True, True),
+    "wheel": ("city/under_details.png", (120, 1250, 780, 1600), UNDER, True, True),
+    "bones": ("city/under_details.png", (920, 1320, 1490, 1590), UNDER, True, True),
     "far": ("city/far.png", (0, 620, 3168, 1150), 0.125, True, True),
     "mid": ("city/mid.png", None, 0.15, True, True),
-    "front": ("city/front.png", (0, 500, 3168, 1344), 0.15, True, True),
+    "under": ("city/under_a.png", (0, 50, 3168, 1344), GROUND, False, True),   # below the street; tiles
+    # earth, brick and stone for the band between a raised street and the shared dirt floor
+    "under_fill": ("city/under_b.png", (0, 100, 3168, 1100), GROUND, False, True),
+    "front": ("city/fg_b.png", (0, 420, 3168, 1344), 0.15, True, True),
     "sky": ("city/sky.png", None, (1440, 611), False, False),
 }
+# Strips whose two ends do not meet: the last SEAM source px are blended over the first
+# ones and then dropped, so the strip repeats without a visible joint.
+SEAM = {"front": 240, "under_fill": 200}
 HOUSES = ["city/house1.png", "city/house2.png", "city/house3.png"]
 HOUSE_H = 420          # art px: doors come out a little taller than Christian (96)
 TITLE = {
@@ -81,6 +99,13 @@ def load(src: str, box, key: bool) -> Image.Image:
         a = np.asarray(im)
         rgba.putalpha(Image.fromarray(magenta_alpha(a)))
     return rgba
+
+
+def seamless(im: Image.Image, k: int) -> Image.Image:
+    a = np.asarray(im).astype(np.float32)
+    w = np.linspace(0.0, 1.0, k).reshape(1, k, 1)     # 0: keep the end's pixels, 1: the start's
+    a[:, :k] = a[:, -k:] * (1 - w) + a[:, :k] * w
+    return Image.fromarray(a[:, :-k].round().astype(np.uint8), "RGBA")
 
 
 def shrink(im: Image.Image, size) -> Image.Image:
@@ -123,13 +148,35 @@ def trim(im: Image.Image) -> Image.Image:
     return im.crop(box) if box else im
 
 
+def edge_mask(rows: int) -> Image.Image:
+    """Per art-pixel row, how far the earth under the street is eaten away at a drop
+    (R: left edge, G: right edge; 255 = 32 art px). Read by scripts/eroded_edge.gdshader."""
+    rng = np.random.default_rng(7)
+
+    def profile(phase: float) -> np.ndarray:
+        y = np.arange(rows)
+        base = 8 + 10 * (y / rows) ** 1.3                       # the pit opens wider lower down
+        wave = 4 * np.sin(y / rows * np.pi * 3 + phase) + 2 * np.sin(y / 6.0 + phase * 2)
+        chunks = np.repeat(rng.integers(0, 5, rows // 3 + 1), 3)[:rows]   # chunky steps
+        return np.clip(base + wave + chunks, 2, 31).round()
+
+    m = np.zeros((rows, 1, 4), np.uint8)
+    m[..., 3] = 255
+    m[:, 0, 0] = (profile(0.3) / 32 * 255).round()
+    m[:, 0, 1] = (profile(1.9) / 32 * 255).round()
+    return Image.fromarray(m, "RGBA")
+
+
 def main() -> None:
     ENV.mkdir(parents=True, exist_ok=True)
     UI.mkdir(parents=True, exist_ok=True)
     out: dict[str, tuple[Path, Image.Image, bool]] = {}
     for name, (src, box, scale, key, pal) in JOBS.items():
-        im = shrink(load(src, box, key), scale)
-        out[name] = (ENV / f"{name}.png", trim(im) if key and name not in ("ground", "far", "mid", "front") else im, pal)
+        src_im = load(src, box, key)
+        if name in SEAM:
+            src_im = seamless(src_im, SEAM[name])
+        im = shrink(src_im, scale)
+        out[name] = (ENV / f"{name}.png", trim(im) if key and name not in ("ground", "far", "mid", "front", "under", "under_fill") else im, pal)
     for i, src in enumerate(HOUSES, 1):
         if (SRC / src).exists():
             im = trim(load(src, None, True))
@@ -146,6 +193,9 @@ def main() -> None:
         (to_palette(im, pal) if p else im).save(path)
         print(f"{path.relative_to(REPO)}: {im.width}x{im.height}{'' if p else ' (no palette)'}")
     print(f"{PALETTE.relative_to(REPO)}: {len(pal)} colours")
+    rows = max(out["under"][1].height, out["under_fill"][1].height)
+    edge_mask(rows).save(ENV / "under_edge_mask.png")
+    print(f"game/assets/env/city_c/under_edge_mask.png: 1x{rows}")
 
 
 if __name__ == "__main__":

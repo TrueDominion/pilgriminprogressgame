@@ -120,3 +120,42 @@ One single narrow crooked timber-framed 17th-century English shop house seen exa
 - references: 6f1c5a55 (image_references)
 
 One single tall stone-and-timber 17th-century English town house seen exactly from the front, strictly flat side-on elevation with no perspective, filling the image from the base of its wall at the very bottom edge to the top of its roof near the top: a stone ground floor with an arched wooden door and steps, a wall lantern glowing beside it, a timber balcony with railings on the first floor, glowing windows, dark beams over grey-blue plaster, a steep slate roof with a chimney. Same pixel art style and colours as the reference, high detail with small crisp pixels, no anti-aliasing. Everything around the house is flat solid pure magenta (#ff00ff). No people, no text.
+
+# Underground and foreground depth pass (2026-12-03)
+
+Owner feedback: the lower half of the City screen was flat; match the depth of style sample C7 (job 76314444).
+
+## city/under_a.png (in game: under)
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444, bf00da9e
+
+A long horizontal side-on cross-section strip of the ground UNDER a town street for a 2D platformer, strictly flat side view, in exactly the pixel art style, palette and lighting of the first reference (the lower half of that scene). It continues downward from the bottom of the street strip in the second reference. From top to bottom: packed brown earth with old brick foundations, stones and thick twisting tree roots; then a darker layer of earth with embedded rocks, a buried broken pot and pebbles; then along the bottom third a lower dirt floor seen side-on with scattered rocks, small dark weeds and grass tufts, a few glowing embers in the soil. Rich texture and many layers everywhere, no empty flat areas. The top edge is plain packed earth (no cobbles, no sky). The left and right edges match so the strip repeats seamlessly. No buildings, no people, no fence, no text. High detail with small crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+## city/under_b.png (in game: under_fill)
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444, bf00da9e
+
+A long horizontal side-on cross-section strip of the underground beneath a medieval town street for a 2D side-scrolling game, strictly flat side view, in exactly the pixel art style, palette and warm-and-teal lighting of the first reference. Top part: earth and crumbling brick foundation walls threaded with roots and stones; middle: dark soil with rocks, an old buried barrel stave, pebbles and roots; bottom third: an uneven dirt floor with rocks, low dark weeds and grass, the soil faintly lit by warm light. Dense, layered, textured detail across the whole strip; nothing flat. Top edge is packed earth only. Left and right edges continue seamlessly so it tiles. No buildings, no people, no fence, no sky, no text. Small crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+## city/under_details.png
+
+- model: nano_banana_pro, 2k 3:2
+- references: 76314444, 9a2f108f
+
+Sprite sheet of separate underground details for a 2D side-scrolling platformer, strictly flat side view, in exactly the pixel art style and palette of the first reference, each object isolated with generous empty space between them on a flat solid pure magenta (#ff00ff) background: (1) a cutaway of a small cellar room dug into the earth, warmly lit from inside, with a hearth and a steaming pot, shelves with jars, a little table, earth walls around it; (2) a cluster of three grey rocks; (3) a single large mossy boulder; (4) a clump of dark weeds and grass; (5) a broken clay drain pipe dripping water; (6) a tall vertical crumbling earth edge for the side of a pit, with hanging roots and stones, about three times taller than wide; (7) a half-buried old cart wheel; (8) a small pile of pebbles and a bone. Small crisp hard-edged pixels at one consistent pixel size, no anti-aliasing, no text, no labels.
+
+## city/fg_a.png (unused: darker, haze)
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444, 59c7984b
+
+One isolated foreground layer for a 2D side-scrolling game, strictly flat side view, in exactly the pixel art style and palette of the first reference (its foreground fence): along the bottom of the image a broken wooden fence of weathered posts and sagging rails at different heights, tall dark weeds, grass tufts, ferns and a few rocks in front, all in deep shadow but still showing wood grain, leaf shapes and texture in dark browns and muted greens, lit faintly with warm rim light. Gaps between the fence sections. Everything above the fence and plants is flat solid pure magenta (#ff00ff). Left and right edges match so it repeats. No buildings, no people, no text. Small crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.
+
+## city/fg_b.png (in game: front)
+
+- model: nano_banana_pro, 2k 21:9
+- references: 76314444
+
+One isolated foreground layer for a 2D side-scrolling game, strictly flat side view, in exactly the pixel art style and palette of the reference: along the bottom edge, close to the camera and darker than the scene, a run of old split-rail wooden fence with leaning posts, clumps of tall grass and weeds, a fern, a couple of rocks and a broken plank, with visible texture and muted colour (dark browns, olive greens) and a faint warm rim light on top edges. Varied heights with open gaps. Everything above is flat solid pure magenta (#ff00ff). Seamless left and right edges. No buildings, no people, no text. Small crisp hard-edged pixels at one consistent pixel size, no anti-aliasing.

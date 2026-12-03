@@ -39,6 +39,7 @@ var _fill: ColorRect             # the colour behind the backdrop (sits outside 
 var _wind_t := 0.0
 var _sil := false                # direction A (design/art-bible-v2.md): silhouettes, smooth hi-res rendering
 var _layered := false            # direction C (design/style-tests/v2-c/README.md): art at 2x density, layered ground
+const EDGE_SHADER := preload("res://scripts/eroded_edge.gdshader")
 var _art := 0.5                  # world px per art px for direction C art (def "art_scale")
 const INK := Color("07050b")     # the silhouette black
 const RIM := Color(1.0, 0.78, 0.48, 0.35)   # warm light along the top edge of silhouettes
@@ -579,6 +580,20 @@ func _strip(name: String, x0: float, x1: float, top: float, parent: Node = _worl
 	return spr
 
 
+func _ground_mat(spr: Sprite2D, opts: Dictionary) -> void:
+	## scripts/eroded_edge.gdshader on a direction C ground piece: crumbled ends, dithered seams.
+	if spr == null:
+		return
+	var mat := ShaderMaterial.new()
+	mat.shader = EDGE_SHADER
+	var size := spr.region_rect.size if spr.region_enabled else spr.texture.get_size()
+	mat.set_shader_parameter("len_px", size.x)
+	mat.set_shader_parameter("height_px", size.y)
+	for k: String in opts:
+		mat.set_shader_parameter(k, opts[k])
+	spr.material = mat
+
+
 func _plain(s: Array) -> bool:
 	return s.size() < 4 or str(s[3]) == ""
 
@@ -594,30 +609,86 @@ func _layered_solid(x0: float, x1: float, h: float, kind: String) -> void:
 		_art_sprite(kind, Vector2((x0 + x1) * TILE / 2.0, -_ground_h(x0, x1) * TILE + 1.0))
 		return
 	var top := -h * TILE
-	var strip := _strip(str(gd.get("tex", "ground")), x0 * TILE, x1 * TILE, top)
-	var depth := strip.texture.get_height() * _art if strip else 0.0
-	_rect_poly(Rect2(x0 * TILE, top + depth - 1, (x1 - x0) * TILE, 600), Color(str(gd.get("fill", "1a1214"))))
 	var right := true
 	var left := true
+	var lower_left := false   # a step down to more street on the left, not a drop
+	var higher_right := false # the next street up is on the right: run the earth on under it
 	for o: Array in def["solids"]:
 		if not _plain(o):
 			continue
 		if is_equal_approx(float(o[0]), x1) and float(o[2]) >= h:
 			right = false
-		if is_equal_approx(float(o[1]), x0) and float(o[2]) >= h:
-			left = false
+			higher_right = float(o[2]) > h
+		if is_equal_approx(float(o[1]), x0):
+			lower_left = float(o[2]) < h
+			left = lower_left
+	_strip(str(gd.get("tex", "ground")), x0 * TILE, x1 * TILE + (16.0 if higher_right else 0.0), top)
+	var gtex := _env_tex(str(gd.get("tex", "ground")))
+	var depth := gtex.get_height() * _art if gtex else 0.0
+	var bottom := top + depth
+	if gd.has("under"):
+		# what lies under the street: foundations, roots, stones, a lower dirt floor. Raised
+		# street gets a second strip at the floor's own level so the floor runs through.
+		var own := top + depth - float(gd.get("under_overlap", 2))
+		var floor_top := float(gd.get("under_floor", own))
+		var parts := []   # [texture name, top], drawn in order
+		var fade := float(gd.get("under_fade", 6))
+		if own < floor_top - 1.0 and gd.has("under_fill"):
+			# raised street: the shared floor runs level, and earth is stacked above it up to
+			# this street, each piece dissolving into the one below
+			# fill pieces stacked upward from just below the floor's top until the street's own
+			# strip covers the rest; then the floor, whose dithered top lands on fill
+			var fh := _env_tex(str(gd["under_fill"])).get_height() * _art
+			var ground_bottom := own + float(gd.get("under_overlap", 2))
+			var skip := float(gd.get("under_floor_skip", 0))   # art rows of the floor strip's top left out
+			var y := floor_top + skip * _art + fade * _art + 2.0 - fh
+			var fills := []
+			while true:
+				fills.push_front([str(gd["under_fill"]), y])
+				if y <= ground_bottom:
+					break
+				y -= fh - fade * _art
+			parts.append_array(fills)
+			parts.append([str(gd["under"]), floor_top + skip * _art, skip])
+		else:
+			parts.append([str(gd["under"]), own])
+		for part: Array in parts:
+			var u := _strip(part[0], x0 * TILE, x1 * TILE + (16.0 if higher_right else 0.0), part[1])
+			if u == null:
+				continue
+			if part.size() > 2 and float(part[2]) > 0.0:
+				u.region_rect.position.y = float(part[2])
+				u.region_rect.size.y -= float(part[2])
+			bottom = maxf(bottom, part[1] + u.region_rect.size.y * _art)
+			var cut_left: bool = left and not lower_left
+			var opts := {"fade_top": fade}
+			if lower_left:
+				opts["fade_left"] = float(gd.get("under_side_fade", 10))   # melt into the lower street's earth
+			if (right or cut_left) and gd.has("under_mask"):
+				opts.merge({"use_mask": true, "mask": _env_tex(str(gd["under_mask"])), "cut_left": cut_left, "cut_right": right})
+			_ground_mat(u, opts)
+	_rect_poly(Rect2(x0 * TILE, bottom - 1, (x1 - x0) * TILE, 600), Color(str(gd.get("fill", "1a1214"))))
 	var cap := str(gd.get("end", "end_right"))
 	var over := float(gd.get("end_overhang", 6))
 	if right:
-		_art_sprite(cap, Vector2(x1 * TILE + over, top), _world, false, Vector2(1.0, 0.0))
+		_ground_mat(_art_sprite(cap, Vector2(x1 * TILE + over, top), _world, false, Vector2(1.0, 0.0)), _cap_fade(gd, true))
 	var step := false
 	for o: Array in def["solids"]:
 		if _plain(o) and is_equal_approx(float(o[1]), x0) and float(o[2]) < h:
 			step = true
 	if step and gd.has("step"):
-		_art_sprite(str(gd["step"]), Vector2(x0 * TILE + float(gd.get("step_overlap", 20)), top), _world, false, Vector2(1.0, 0.0))
+		_ground_mat(_art_sprite(str(gd["step"]), Vector2(x0 * TILE + float(gd.get("step_overlap", 20)), top), _world, false, Vector2(1.0, 0.0)),
+			{"fade_right": float(gd.get("end_fade", 12)), "fade_bottom": float(gd.get("end_fade_bottom", 18))})
 	elif left:
-		_art_sprite(cap, Vector2(x0 * TILE - over, top), _world, true, Vector2(0.0, 0.0))
+		_ground_mat(_art_sprite(cap, Vector2(x0 * TILE - over, top), _world, true, Vector2(0.0, 0.0)), _cap_fade(gd, false))
+
+
+func _cap_fade(gd: Dictionary, right_end: bool) -> Dictionary:
+	## A street end dissolves into the street strip on its inner side and into the earth below.
+	var w := float(gd.get("end_fade", 12))
+	var o := {"fade_bottom": float(gd.get("end_fade_bottom", 18))}
+	o["fade_left" if right_end else "fade_right"] = w
+	return o
 
 
 func _layered_platform(p: Array, body: Node) -> void:
@@ -636,9 +707,18 @@ func _build_sprites() -> void:
 	## "top": true to anchor by the top edge instead}]: house fronts, lamps, drains, roots.
 	var gd: Dictionary = def.get("ground", {})
 	if gd.has("pit"):
-		# the dark below street level, so gaps read as drops rather than windows on the sky
-		var b: Array = def.get("bounds", [0, 200])
-		_rect_poly(Rect2((float(b[0]) - 40) * TILE, float(gd.get("pit_top", 16)), (float(b[1]) - float(b[0]) + 80) * TILE, 800), Color(str(gd["pit"])))
+		# the dark inside each drop between two runs of street, so a gap reads as a drop
+		var runs := []
+		for o: Array in def["solids"]:
+			if _plain(o) and float(o[2]) < 10.0:
+				runs.append(o)
+		runs.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+		for i in range(runs.size() - 1):
+			var a: Array = runs[i]
+			var b: Array = runs[i + 1]
+			if float(b[0]) > float(a[1]) + 0.01:
+				var y := -maxf(float(a[2]), float(b[2])) * TILE + 4.0
+				_rect_poly(Rect2(float(a[1]) * TILE - 8, y, (float(b[0]) - float(a[1])) * TILE + 16, 800), Color(str(gd["pit"])))
 	for d: Dictionary in def.get("sprites", []):
 		var anchor := Vector2(0.5, 0.0 if d.get("top", false) else 1.0)
 		var spr := _art_sprite(str(d["tex"]), _tile_pos(float(d["x"]), float(d.get("h", 0))), _world, d.get("flip", false), anchor)
