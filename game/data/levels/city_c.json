@@ -2,7 +2,15 @@
  "_doc": "The City of Destruction, art first (design/style-tests/v2-c/art-first/README.md). One painted strip, cut into panels env/city_c/city_<i>.png; collision (terrain) traced from the art. Written by tools/city_c_level.py; edit that, not this file.",
  "id": "city_c",
  "title_key": "STAGE1_TITLE",
- "next": "",
+ "next": "stage1",
+ "next_entry": {
+  "checkpoint": "B",
+  "flags": [
+   "stage1_intro",
+   "stage1_obstinate",
+   "stage1_pliable"
+  ]
+ },
  "style": "layered",
  "env": "city_c",
  "music": "stage1",
@@ -323,7 +331,7 @@
    "h": 4.5
   },
   {
-   "id": "s1_ledge",
+   "id": "s1_scaffold",
    "x": 111.77,
    "h": 5.69
   }
@@ -345,9 +353,7 @@
  "exit": {
   "x": 178.19,
   "h": 2.03,
-  "lines": [
-   "S1_END_01"
-  ]
+  "lines": []
  },
  "props": []
 }

@@ -84,6 +84,8 @@ jobs:
           grep -q "RESULT: PASS" cover.log
           ~/godot/godot --headless --fixed-fps 60 --path game res://tests/detour_test.tscn 2>&1 | tee detour.log
           grep -q "RESULT: PASS" detour.log
+          ~/godot/godot --headless --fixed-fps 60 --path game res://tests/handoff_test.tscn 2>&1 | tee handoff.log
+          grep -q "RESULT: PASS" handoff.log
           ~/godot/godot --headless --fixed-fps 60 --path game res://tests/stage4_test.tscn 2>&1 | tee stage4gates.log
           grep -q "RESULT: PASS" stage4gates.log
           ~/godot/godot --headless --fixed-fps 60 --path game res://tests/stage5_test.tscn 2>&1 | tee stage5rules.log

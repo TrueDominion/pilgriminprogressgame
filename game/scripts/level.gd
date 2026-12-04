@@ -11,6 +11,9 @@ const LEVEL_DIR := "res://data/levels/"
 @export var level_id := "stage1"
 ## Set before changing to the stage scene to load another stage (title, stage exits).
 static var requested_id := ""
+## Set when a stage hands straight on to the next at a checkpoint (def "next_entry"): the next
+## stage opens without its title card, as one journey.
+static var _handed_on := false
 
 var def: Dictionary
 var player: Player
@@ -78,6 +81,8 @@ func _ready() -> void:
 	Audio.music(str(def.get("music", level_id)))
 	if def.has("intro") and str(SaveSystem.data.get("checkpoint", "")) == "" and not SaveSystem.data.get("flags", {}).get(level_id + "_intro", false):
 		_run_intro()
+	elif _handed_on:
+		_handed_on = false
 	else:
 		_show_card()
 
@@ -1676,6 +1681,13 @@ func _on_exit() -> void:
 	var next := str(def.get("next", ""))
 	if next != "":
 		SaveSystem.data["stage"] = next
+		var entry: Dictionary = def.get("next_entry", {})
+		if not entry.is_empty():
+			# open the next stage part way in, with what has already happened marked done
+			SaveSystem.data["checkpoint"] = str(entry.get("checkpoint", ""))
+			for f: String in entry.get("flags", []):
+				SaveSystem.data["flags"][f] = true
+			_handed_on = true
 		SaveSystem.save()
 	var t := create_tween()
 	t.tween_property(_fade, "color:a", 1.0, 0.8)

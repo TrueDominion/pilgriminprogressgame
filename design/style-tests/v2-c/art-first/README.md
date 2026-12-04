@@ -46,6 +46,16 @@ Owner approved the proof: "It's the fix I wanted and needed. Let's build the ent
 
 ## Known gaps
 
-- This level is the City only (180 tiles). Stage 1's fields (Evangelist, the hidden ledge) are not painted yet; `stage1.json` still runs the old art end to end.
+- This level is the City only (180 tiles). Stage 1's fields (Evangelist, the hidden ledge) are not painted yet; a new game plays this City, then carries on in `stage1.json`'s fields in the old art (see "In the journey" below).
 - The shop awning (screen 1) and the stall awnings are higher than a burdened jump, so they are scenery. The scrolls sit on the crate stack, the walkway and the scaffold.
 - The gate tower is drawn at a slight three-quarter angle, the only place the strict side view slips.
+
+## In the journey (2026-12-04)
+
+A new game now starts in the painted City (`city_c`), not the old Stage 1. At the City's end
+the journey hands on to Stage 1 at checkpoint B, in the fields (level key `next_entry`): the
+intro is marked done, Obstinate has gone back, Pliable is already walking with Christian, and
+no second title card shows. Stage 1's fields still use the old art and the old Christian
+sprites until they are painted art-first. Saves made before this change carry on where they
+were. Tested by `game/tests/handoff_test.tscn` (also in CI). The City's third scroll is now
+`s1_scaffold`, so the fields keep their own `s1_ledge`.
