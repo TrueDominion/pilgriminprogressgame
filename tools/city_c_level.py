@@ -81,7 +81,10 @@ def main() -> None:
         arcs.append([x0, x0 + 5, ground_h(x0 + 2.5), 3])
     d = {
         "_doc": "The City of Destruction, art first (design/style-tests/v2-c/art-first/README.md). One painted strip, cut into panels env/city_c/city_<i>.png; collision (terrain) traced from the art. Written by tools/city_c_level.py; edit that, not this file.",
-        "id": "city_c", "title_key": s1["title_key"], "next": "", "style": "layered", "env": "city_c",
+        "id": "city_c", "title_key": s1["title_key"], "next": "stage1",
+        # the journey goes on in Stage 1's fields (still the old art) at its checkpoint B, past the
+        # City Stage 1 also holds: Obstinate gone, Pliable walking with him, the intro done
+        "next_entry": {"checkpoint": "B", "flags": ["stage1_intro", "stage1_obstinate", "stage1_pliable"]}, "style": "layered", "env": "city_c",
         "music": "stage1", "art_scale": 0.5, "player_set": "christian-c",
         "bounds": [0, round(bounds_x, 2)], "spawn": [3, ground_h(3) + 0.2],
         "reveal_seconds": s1.get("reveal_seconds", 8),
@@ -114,9 +117,9 @@ def main() -> None:
             {"id": "C", "x": tile_x(4300), "h": ground_h(tile_x(4300))},
         ],
         "scrolls": [dict(id="s1_shelf", **on("crates_high")), dict(id="s1_awning", **on("walkway", 0.6)),
-                    dict(id="s1_ledge", **on("scaffold", 0.5))],
+                    dict(id="s1_scaffold", **on("scaffold", 0.5))],
         "light_arcs": arcs,
-        "exit": {"x": round(bounds_x - 2, 2), "h": ground_h(bounds_x - 2), "lines": ["S1_END_01"]},
+        "exit": {"x": round(bounds_x - 2, 2), "h": ground_h(bounds_x - 2), "lines": []},   # S1_END_01 is said at the end of Stage 1
         "props": [],
     }
     s = json.dumps(d, indent=1)

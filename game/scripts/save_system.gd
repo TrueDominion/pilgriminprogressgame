@@ -15,7 +15,7 @@ func _path(slot: int) -> String:
 
 
 func empty_state() -> Dictionary:
-	return {"version": VERSION, "stage": "stage1", "checkpoint": "", "light": [], "scrolls": [],
+	return {"version": VERSION, "stage": "city_c", "checkpoint": "", "light": [], "scrolls": [],
 		"flags": {}, "playtime_s": 0.0, "updated": ""}
 
 
